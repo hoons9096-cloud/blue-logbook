@@ -24,10 +24,12 @@ const Marine=(()=>{
      const length=Math.hypot(...n)||1;
      const sg=n.reduce((s,x,k)=>s+x*(p[k]-rows[i][k]),0)<0?-1:1;
      n=n.map(x=>x*sg/length);
+     if(id==='eagleray'&&material===4)material=11;
+     if(id==='whitetip'&&material===10)material=12;
      let u=i/(rows.length-1),v=j/N;
      if(material===1){u=(p[0]+.42)/.69;v=.5+p[2]/.57}
-     if(material===4){u=.55+p[0]*1.7;v=.5+p[2]}
-     if(material===2){u=(p[0]+.5);v=.5-.47*cos(a)}
+     if(material===4||material===11){u=.55+p[0]*1.7;v=.5+p[2]}
+     if(material===2){u=clamp(p[0]+.5,.01,.99);v=clamp(.5+p[1]*2.4+p[2]*.42,.01,.99)}
      data.push(...p,material+clamp(u,.005,.995),clamp(v,.005,.995),...n);
      if(i&&j){const k=base+i*(N+1)+j;idx.push(k,k-1,k-N-1,k-1,k-N-2,k-N-1)}
     }
@@ -54,9 +56,9 @@ const Marine=(()=>{
    }else if(ray){
     oval(.022,0,0,.20,.055,.115,4);
     pair([[.008,0,.02,.19,.052],[.018,0,.12,.174,.043],[.058,-.012,.22,.124,.03],[.073,-.033,.32,.093,.021],[.058,-.056,.426,.058,.013],[.012,-.065,.51,.002,.001]],4);
-    pair([[.169,.003,.09,.038,.032],[.22,.015,.086,.022,.021],[.267,.027,.063,.017,.016],[.272,.021,.049,.006,.005]],4,0);
-    loft([[-.73,.04,0,.001,.001],[-.4,.007,0,.006,.006],[-.12,0,0,.02,.019]],4);
-    oval(.213,.012,0,.014,.018,.065,6);eyes(.164,-.009,.091,.011);
+    if(id==="manta")pair([[.169,.003,.09,.038,.032],[.22,.015,.086,.022,.021],[.267,.027,.063,.017,.016],[.272,.021,.049,.006,.005]],4,0);
+    loft([[id==="eagleray"?-.94:-.64,.04,0,.001,.001],[-.4,.007,0,.006,.006],[-.12,0,0,.02,.019]],4);
+    if(id==="eagleray")oval(.187,0,0,.082,.038,.069,11);else oval(.213,.012,0,.014,.018,.065,6);eyes(.164,-.009,.091,.011);
    }else{
     const m=whale?2:10;
     loft([[-.324,0,0,.009,.012],[-.27,0,0,.016,.024],[-.17,0,0,.035,.041],[-.03,0,0,.057,.067],[.12,0,0,.076,.087],[.26,0,0,.087,.089],[.37,0,0,whale?.103:.069,.067],[.449,.006,0,whale?.097:.047,.045],[.486,.011,0,whale?.078:.018,.022],[.494,.013,0,.002,.002]],m,0,32);
@@ -93,7 +95,7 @@ const Marine=(()=>{
    if(now-prev<30||!ok(IMG.marineAtlas))return;prev=now;
    const id=$('species11').value;
    g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
-   const actor={id,type:'fish',wx:2*Math.cos(pitch),wy:2*Math.sin(pitch),wz:0,size:250,obj,len:id==='greenturtle'?1.1:1.26,angle};
+   const actor={id,type:'fish',wx:2*Math.cos(pitch),wy:2*Math.sin(pitch),wz:0,size:250,obj,len:id==="greenturtle"?1.1:id==="eagleray"?.8:id==="manta"?1.05:1.26,angle};
    renderer.draw(g,[actor],{x:0,t:now*.001*TS,sky:0},{eye:0,z:0,yaw:0,pitch},1000,[6,47,72],25,850,640);
   }
   requestAnimationFrame(frame);

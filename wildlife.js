@@ -75,9 +75,9 @@ function makeWildlife(){
    uniform vec4 swim,center,axis;
    uniform vec2 lens;
    varying vec2 uv;
-   varying vec3 norm,view;
+   varying vec3 norm,view,localPoint;
    void main(){
-    uv=texcoord;vec3 p=vertex,n=normal;
+    localPoint=vertex;uv=texcoord;vec3 p=vertex,n=normal;
     float phase=swim.x,kind=swim.y,turn=swim.z,dip=swim.w;
     float tail=1.-smoothstep(.0,.73,uv.x);
     if(kind>7.5){
@@ -140,7 +140,7 @@ function makeWildlife(){
    uniform vec4 water,axis;
    uniform vec2 lighting;
    varying vec2 uv;
-   varying vec3 norm,view;
+   varying vec3 norm,view,localPoint;
    void main(){
     float mat=floor(uv.x);
     vec2 st=vec2(fract(uv.x),uv.y);
@@ -151,8 +151,18 @@ function makeWildlife(){
     if(mat==6.)t.rgb=vec3(.014,.022,.024);
     if(mat==7.)t.rgb=vec3(.61,.42,.11);
     if(mat==8.)t.rgb=vec3(1.);
-    if(mat==10.)t.rgb=vec3(.33,.42,.47)+t.rgb*.085;
-    if(mat==2.||mat==4.||mat==10.||mat==1.)t.rgb=mix(t.rgb,mat==1.?vec3(.75,.64,.41):vec3(.78,.85,.83),smoothstep(.22,.8,norm.y));
+    if(mat==10.||mat==12.)t.rgb=vec3(.33,.42,.47)+t.rgb*.085;
+    if(mat==12.){
+      float tip=max(smoothstep(.119,.15,-localPoint.y),smoothstep(.196,.221,abs(localPoint.z)));
+      t.rgb=mix(t.rgb,vec3(.96,.97,.89),tip);
+    }
+    if(mat==11.){
+      vec2 cells=localPoint.xz*vec2(33.,30.);
+      cells.x+=.42*floor(cells.y);
+      float spots=1.-smoothstep(.108,.19,length(fract(cells)-.5));
+      t.rgb=mix(vec3(.087,.146,.177)+t.rgb*.19,vec3(.9,.94,.91),spots);
+    }
+    if(mat==2.||mat==4.||mat==10.||mat==11.||mat==12.||mat==1.)t.rgb=mix(t.rgb,mat==1.?vec3(.75,.64,.41):vec3(.78,.85,.83),smoothstep(.22,.8,norm.y));
     vec3 n=normalize(norm);
     vec3 light=normalize(vec3(-.25,-1.,.28));
     float f=view.z*axis.z-view.y*axis.w;
