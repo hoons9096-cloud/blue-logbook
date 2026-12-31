@@ -53,10 +53,12 @@ function startDive(site, opt) {
   V.qw = {}; V.qN = 0; V.qCd = 1.5; V.q = null; V.qRes = []; V.it = S.items || {}; V.mis = opt.mis || []; V.found = []; V.hookPh = false;
   const got = (S.finds && S.finds[site.id]) || [];
   V.finds = (FINDS[site.id] || []).map((f, i) => ({ i, x: f[0], n: f[1], d: f[2], y: solidAt(site, f[0]) - .25, got: got.includes(i) }));
-  initTrip(V); spawnLife(V.st);
+  initTrip(V); spawnLife(V.st); Ocean.init(V);
+  $('defBtn').innerHTML=V.ocean?'↓ 하강':'<b>−</b>배기';$('infBtn').innerHTML=V.ocean?'↑ 상승':'<b>+</b>급기';
   MODE = 'dive'; showDiveUI(true);
   msg(`${site.n} · 수온 ${site.temp}°C · 시야 ${V.st.vis.toFixed(1)}m`, 3);
-  if (!S.logs.length) setTimeout(() => V && msg('왼쪽 아래 배기(−)를 눌러 BCD 공기를 빼면 천천히 가라앉아요', 5), 3200);
+  if(V.ocean)msg('왼쪽 스틱 이동 · 화면을 밀어 둘러보기 · ↓ 하강',4);
+  else if (!S.logs.length) setTimeout(() => V && msg('왼쪽 아래 배기(−)를 눌러 BCD 공기를 빼면 천천히 가라앉아요', 5), 3200);
 }
 function makeMissions(st) {
   const pool = [], sp = st.sp.map(x => x[0]).filter(id => !['whaleshark', 'mola'].includes(id) || Math.random() < .3);
@@ -122,9 +124,10 @@ function diveUpdate(dt) {
   // 입력
   let ix = 0, iy = 0; if (v.keys.l) ix--; if (v.keys.r) ix++; if (v.keys.u) iy--; if (v.keys.d) iy++;
   if (v.tgt) { const wx = (v.tgt.x / DK + v.cam.x) / PXM, wy = (v.tgt.y / DK + v.cam.y) / PXM, dx = wx - v.x, dy = wy - v.y, l = Math.hypot(dx, dy); if (l > .25) { ix = dx / l; iy = dy / l; } }
-  const il = Math.hypot(ix, iy); if (il > 1) { ix /= il; iy /= il; }
+  let across=0;if(v.ocean)[ix,iy,across]=Ocean.steer(v,dt);
+  const il = Math.hypot(ix, iy,across); if (il > 1) { ix /= il; iy /= il; }
   v.inp.x = ix; v.inp.y = iy;
-  if (v.keys.inf) bcdAdj(dt, 1); if (v.keys.def) bcdAdj(dt, -1);
+  if(!v.ocean){if (v.keys.inf) bcdAdj(dt, 1); if (v.keys.def) bcdAdj(dt, -1);}
   // 부력
   const P = 1 + v.y / 10;
   v.breath += dtr / 4.5; const ph = v.breath % 1; v.lung = Math.sin(v.breath * TAU) * .5;
@@ -140,13 +143,14 @@ function diveUpdate(dt) {
   v.an.dpv = !!(v.keys.dpv && v.it.dpv);
   if (v.an.dpv && Math.random() < dtr * 2) v.parts.push({ k: 'bub', x: v.x - v.dir * 1, y: v.y + rnd(-.2, .2), vx: -v.dir * .2, vy: -.05, life: 30, s: rnd(1, 2.5) });
   if (v.an.dpv) { const dx = il > .2 ? ix : v.dir; tvx = dx * 1.05 + cur * .5; tvy += (il > .2 ? iy : 0) * .12; }
+  if(v.ocean){tvy=iy>0?iy*.21:iy*.12;if(v.an.dpv)tvx=ix*1.05+cur*.5;if(!iy)v.vy*=Math.exp(-dtr*2)}
   if (v.y <= 0.02 && tvy < 0) tvy = 0;
   if (v.hooked) { tvx = 0; tvy = 0; }
   v.vx += (tvx - v.vx) * (1 - Math.exp(-dtr / 1.2)); v.vy += (tvy - v.vy) * (1 - Math.exp(-dtr / 2));
   v.dir = v.an.want;
   v.x = clamp(v.x + v.vx * dtr, 1, st.L - 1); v.y = Math.max(0, v.y + v.vy * dtr);
   if (v.y === 0 && v.vy < 0) v.vy = 0;
-  const fl = solidAt(st, v.x);
+  const fl = v.ocean?Ocean.ground(st,v.x,v.ocean.z):solidAt(st, v.x);
   v.touchCd -= dtr;
   if (v.y > fl - .55) { const hit = v.vy > .07 || (Math.abs(v.vx) > .22 && v.inp.y >= -.1 && Math.hypot(v.inp.x, v.inp.y) > .3); v.y = fl - .55; v.vy = Math.min(0, v.vy); if (hit && v.touchCd <= 0) { v.touch++; v.touchCd = 6; v.silt = Math.min(1, v.silt + .5); for (let i = 0; i < 26; i++) v.parts.push({ k: 'silt', x: v.x + rnd(-1, 1), y: fl - rnd(0, .6), vx: rnd(-.15, .15), vy: rnd(-.12, -.02), life: rnd(8, 16) * TS }); warnOnce('touch', st.coral === 'kelp' ? '바닥에 닿았어요. 부력을 조금 더 띄워요' : '산호에 닿았어요! 부력을 조절해 떠 있어요', 6); } }
   v.silt = Math.max(0, v.silt - dtr / 90);
@@ -182,7 +186,7 @@ function diveUpdate(dt) {
   $('hookBtn').classList.toggle('off', !canHook && !v.hooked);
   $('hookBtn').textContent = v.hooked ? '훅 풀기' : '리프 훅';
   if (v.hooked && !canHook) v.hooked = false;
-  v.finds.forEach(f => { if (!f.got && Math.hypot(f.x - v.x, f.y - v.y) < 1.4) { f.got = true; v.found.push(f.i); msg(`숨은 물건 발견! ${f.n}`, 3); beep(0); for (let i = 0; i < 14; i++) v.parts.push({ k: 'bub', x: f.x + rnd(-.3, .3), y: f.y, vx: rnd(-.05, .05), vy: rnd(-.3, -.1), life: 40, s: rnd(1, 2.5) }); } });
+  v.finds.forEach(f => { if (!f.got && Math.hypot(f.x - v.x, f.y - v.y,v.ocean?.z||0) < 1.4) { f.got = true; v.found.push(f.i); msg(`숨은 물건 발견! ${f.n}`, 3); beep(0); for (let i = 0; i < 14; i++) v.parts.push({ k: 'bub', x: f.x + rnd(-.3, .3), y: f.y, vx: rnd(-.05, .05), vy: rnd(-.3, -.1), life: 40, s: rnd(1, 2.5) }); } });
   updateBuddy(dtr, P);
   animDiver(v.an, v.vx, v.vy, v.inp, dt); const bi = { x: clamp(v.bud.vx * 4, -1, 1), y: clamp(v.bud.vy * 4, -1, 1) }; animDiver(v.bud.an, v.bud.vx, v.bud.vy, bi, dt);
   updateLife(dt, dtr);
@@ -230,7 +234,7 @@ function updateLife(dt, dtr) {
     const sp = f.sp, dx = f.x - v.x, dy = f.y - v.y, d = Math.hypot(dx, dy) || .01;
     const shy = sp.shy * (fast ? 1.6 : dspd < .12 ? .6 : 1);
     f.ph += dtr * .5;
-    if (d < 6) { const k = sp.camo ? clamp(1 - (d - 1) / 2.5, 0, 1) : 1; if (k > .5 && !v.seen[f.id]) { v.seen[f.id] = 1; if (!S.spc[f.id]) msg(`처음 보는 생물: ${sp.n}`, 2.2); } }
+    if (!v.ocean && d < 6) { const k = sp.camo ? clamp(1 - (d - 1) / 2.5, 0, 1) : 1; if (k > .5 && !v.seen[f.id]) { v.seen[f.id] = 1; if (!S.spc[f.id]) msg(`처음 보는 생물: ${sp.n}`, 2.2); } }
     if (f.kind === 'bottom') { if (f.id === 'nudi') f.x += Math.sin(f.ph * .05) * .0006 * dtr; if (d < shy && sp.shy > .4) { f.hide = Math.min(1, (f.hide || 0) + dtr * .3); } else f.hide = Math.max(0, (f.hide || 0) - dtr * .05); return; }
     if (f.kind === 'station') { f.a += dtr * .05; const cx = st.station, cy = floorAt(st, cx) - 4.5; let tx = cx + Math.cos(f.a) * 6, ty = cy + Math.sin(f.a * 2) * 1.5; if (d < shy) { tx += dx / d * 3; ty -= 2; } f.vx = (tx - f.x) * .08; f.vy = (ty - f.y) * .08; f.dir = Math.sin(f.a) < 0 ? 1 : -1; }
     else if (f.kind === 'pass') { if (!f.on) { if (v.t > f.when) { f.on = 1; f.x = v.x - 30; f.y = clamp(v.y + rnd(-1, 2), 4, 12); msg('저 멀리 거대한 그림자가… 고래상어예요!', 3); beep(0); } return; } f.vx = .45; f.vy = Math.sin(f.ph * .1) * .03; f.dir = 1; if (f.x > st.L + 30) { f.on = 0; f.when = 1e9; } }
@@ -252,8 +256,8 @@ function updateLife(dt, dtr) {
     s.ph += dtr * .02; const dx = s.cx - v.x, dy = s.cy - v.y, d = Math.hypot(dx, dy);
     if(s.nursery){s.cx=s.hx+Math.sin(s.ph)*1.1;} else if (s.id !== 'sardine') { s.cx = s.hx + Math.sin(s.ph * .7) * 6; s.cy += Math.sin(s.ph) * .002 * dtr; }
     else { s.cx += Math.sin(s.ph * .5) * .004 * dtr; }
-    if (d < 6 && s.id === 'sardine' && d < 3 && !v.seen.sardine) v.seen.sardine = 1;
-    if (d < s.r + 3 && !v.seen[s.id]) { v.seen[s.id] = 1; if (!S.spc[s.id]) msg(`처음 보는 생물: ${s.sp.n} 떼`, 2.2); }
+    if (!v.ocean && d < 6 && s.id === 'sardine' && d < 3 && !v.seen.sardine) v.seen.sardine = 1;
+    if (!v.ocean && d < s.r + 3 && !v.seen[s.id]) { v.seen[s.id] = 1; if (!S.spc[s.id]) msg(`처음 보는 생물: ${s.sp.n} 떼`, 2.2); }
     s.mem.forEach(m => { m.a += dtr * (s.id === 'sardine' ? .06 : .02) * (m.rr > .5 ? 1 : 1.3); const bx = s.cx + Math.cos(m.a) * s.r * m.rr * 1.6, by = s.cy + Math.sin(m.a) * s.r * m.rr * .7 + m.z * .5; const ex = bx - v.x, ey = by - v.y, ed = Math.hypot(ex, ey); const push = ed < 2.4 ? (2.4 - ed) * 1.1 : 0; m.ox += ((ed ? ex / ed * push : 0) - m.ox) * .05 * dtr; m.oy += ((ed ? ey / ed * push : 0) - m.oy) * .05 * dtr; m.x = bx + m.ox; m.y = by + m.oy; m.dir = -Math.sin(m.a) > 0 ? 1 : -1; });
   });
 }
@@ -261,7 +265,7 @@ function updateLife(dt, dtr) {
 // ── 사진
 function shoot() {
   const v = V; if (!v || v.done || v.flash > 0) return;
-  v.flash = .35; beep(4);
+  if(v.ocean){if(!v.q)v.ocean.capture=true;return} v.flash = .35; beep(4);
   const [reach,fw]=optic(v),fx=v.x+v.dir*reach,fy=v.y+.1,fh=fw*2.3/3.4;
   const cands = [];
   v.fish.forEach(f => { if (f.kind === 'pass' && !f.on) return; const s = dsz(f.sp); if (Math.abs(f.x - fx) < fw / 2 + s * .2 && Math.abs(f.y - fy) < fh / 2 + s * .2) cands.push({ id: f.id, f, s }); });
@@ -302,7 +306,7 @@ function endDive(kind) {
   if (kind !== 'cesa' && v.ceil > 0) violate('deco', '감압을 다 하지 않고 출수했어요');
   if (kind !== 'cesa' && v.maxD > 10 && !v.stopOk) v.noStop = 1;
   const r = {
-    no: S.logs.length + 1, site: v.st.id, siteN: v.st.n, day: S.day, maxD: +v.maxD.toFixed(1), avgD: +(v.sumD / Math.max(1, v.t)).toFixed(1), min: Math.round(v.t / 60), bar0: 200, bar1: Math.max(0, Math.round(v.bar)), temp: v.st.temp, vis: v.st.vis,
+    first10:!!v.ocean,no: S.logs.length + 1, site: v.st.id, siteN: v.st.n, day: S.day, maxD: +v.maxD.toFixed(1), avgD: +(v.sumD / Math.max(1, v.t)).toFixed(1), min: Math.round(v.t / 60), bar0: 200, bar1: Math.max(0, Math.round(v.bar)), temp: v.st.temp, vis: v.st.vis,
     suit: v.suit.n, gas: v.fO2 > .21 ? 'EAN32' : '공기', seen: Object.keys(v.seen), photos: v.photos.map(p => ({ id: p.id, stars: p.stars })), viol: v.viol.map(x => x.t), touch: v.touch, stop: v.stopOk, noStop: !!v.noStop, budOk: v.bud.okN, budMiss: v.bud.missN, cesa: kind === 'cesa'
   };
   r.violN = v.viol.length;

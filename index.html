@@ -145,14 +145,46 @@ select{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radius:12
 #home .grid4 .btn{padding:12px 0;white-space:nowrap}
 #rig9 [hidden]{display:none!important}
 @media(max-width:365px){#home .grid4 .btn{font-size:11px}#bcd{transform:scale(.82);transform-origin:bottom left}#camBtn{transform:scale(.85);transform-origin:bottom right}}
+
+.views10{display:flex;gap:5px;background:#021628bb;padding:4px;border:1px solid #8acee645;border-radius:17px}
+.views10 button{flex:1;font-size:15px;border-radius:13px;min-height:42px;color:#a4c2d4;font-weight:bold}
+.views10 button[aria-pressed=true]{color:#98ffdf;background:linear-gradient(125deg,#16545c,#123d55);box-shadow:inset 0 0 0 1px #72f9d755}
+#nav10,#stick10{display:none}
+.first10 #stick10,.first10 #nav10{display:grid;place-items:center;position:absolute;pointer-events:auto;touch-action:none;background:#04233590;border:1px solid #bcfffa7d;backdrop-filter:blur(5px)}
+.first10 #stick10{left:calc(16px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));width:116px;height:116px;border-radius:50%;box-shadow:inset 0 0 0 9px #91e7ef13}
+#stick10:before{content:'✧';position:absolute;font-size:93px;line-height:1;color:#b2fff749}
+#knob10{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 34% 25%,#d2fff2,#66cdc3b8);border:1px solid #c9fffc}
+.first10 #nav10{top:calc(144px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);border-radius:24px;color:#a0ffe8;font-weight:700;font-size:12px;min-height:40px;padding:0 15px}
+.first10 #comp{transform:scale(.8);transform-origin:top left}
+.first10 #misP{max-width:42vw;font-size:10px}
+.first10 #dmsg{top:calc(193px + env(safe-area-inset-top));font-size:12px}
+.first10 #bcd{left:auto;right:calc(15px + env(safe-area-inset-right));bottom:calc(119px + env(safe-area-inset-bottom))}
+.first10 #bcd .gauge,.first10 #bcd b{display:none}
+.first10 #bcd .bb{flex-direction:column-reverse}
+.first10 #bcd button{width:64px;height:50px;border-radius:22px;color:#a9fff1;font-size:14px}
+.first10 #dpvBtn{right:calc(90px + env(safe-area-inset-right));bottom:calc(173px + env(safe-area-inset-bottom));width:52px;height:52px}
+.first10 #midB{bottom:calc(125px + env(safe-area-inset-bottom));gap:4px;max-width:50vw;flex-wrap:wrap;justify-content:center}
+.first10 #midB button{font-size:12px;padding:11px 13px;white-space:nowrap}
+@media(max-height:560px){
+.first10 #nav10{top:calc(8px + env(safe-area-inset-top))}
+.first10 #comp{transform:scale(.68)}
+.first10 #misP{max-width:27vw;font-size:9px}
+.first10 #dmsg{top:53px;max-width:44vw}
+.first10 #midB{bottom:12px;left:35%}
+.first10 #bcd{right:calc(115px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom))}
+.first10 #dpvBtn{right:calc(32px + env(safe-area-inset-right));bottom:112px}
+.first10 #stick10{width:104px;height:104px;bottom:16px}
+}
+@media(max-height:690px) and (orientation:portrait){.first10 #nav10{top:130px}.first10 #dmsg{top:174px}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="home">
-  <h1><small>BLUE LOGBOOK　/　V9</small>블루 로그북<em>열두 곳의 바다, 나만의 수중 사진 여행</em></h1>
+  <h1><small>BLUE LOGBOOK　/　V10</small>블루 로그북<em>열두 곳의 바다를 내 시선으로 탐험하세요.</em></h1>
   <div id="card"></div>
   <div id="courseTip"></div>
+  <div class="views10"><button id="three10">3D 탐험</button><button id="two10">2D 클래식</button></div>
   <button class="btn g" id="bSites">다이빙 가기</button>
   <div class="grid4"><button class="btn" id="bLog">로그북</button><button class="btn" id="bDex">생물 도감</button><button class="btn" id="bCrs">라이선스</button><button class="btn" id="bShop">장비 가게</button><button class="btn" id="bBdg">배지·레벨</button><button class="btn" id="bRank">랭킹</button><button class="btn" id="bGallery">사진전</button><button class="btn" id="bCrew">버디 연결</button></div>
 </div>
@@ -168,6 +200,8 @@ select{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radius:12
   </div>
   <div id="topR"><button id="abortBtn">다이빙 끝내기</button><div id="misP"></div></div>
   <div id="dmsg"></div>
+  <div id="stick10" aria-label="이동 조이스틱"><span id="knob10"></span></div>
+  <button id="nav10" aria-label="시선 초기화">전방</button>
   <div id="bcd"><div class="gauge"><div id="bcdNeedle"></div><div id="bcdTxt">중성</div></div><div class="bb"><button class="cbtn" id="defBtn"><b>−</b>배기</button><button class="cbtn" id="infBtn"><b>+</b>급기</button></div></div>
   <div id="midB"><button id="okBtn" class="off">OK 신호</button><button id="hookBtn" class="off">리프 훅</button><button id="exitBtn" class="off">출수하기</button></div>
   <div id="rig9"><span id="partner9"></span><button id="signal9" hidden>친구 OK</button><button id="lens9">표준</button></div><button id="camBtn"><span>사진</span></button><button class="cbtn" id="dpvBtn"><b>»</b>스쿠터</button>
@@ -177,10 +211,11 @@ select{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radius:12
 <div id="modal"><div id="mB"></div></div>
 <script src="data.js"></script>
 <script src="know.js"></script>
-<script src="game.js?v=9"></script>
-<script src="draw.js?v=9"></script>
-<script src="expedition.js?v=9"></script>
-<script src="ui.js?v=9"></script>
+<script src="game.js?v=10"></script>
+<script src="draw.js?v=10"></script>
+<script src="expedition.js?v=10"></script>
+<script src="ocean.js?v=10"></script>
+<script src="ui.js?v=10"></script>
 </body>
 </html>
 

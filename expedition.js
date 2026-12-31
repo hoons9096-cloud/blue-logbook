@@ -122,6 +122,7 @@ function crewPanel(){
 }
 function receive9(p){
  if(!p||p.room!==crew.code||p.from===crew.me||typeof p.from!=='string'||p.from.length>32||crew.other&&p.from!==crew.other)return;
+ if(p.z!=null&&(!Number.isFinite(p.z)||Math.abs(p.z)>9))return;
  if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||Math.abs(p.x)>500||Math.abs(p.y)>100)return;
  crew.other=p.from;crew.last=Date.now();crew.remote=p;
  const site=SITES.find(s=>s.id===p.site);
@@ -129,7 +130,7 @@ function receive9(p){
  if(V&&p.site===V.st.id){
  if(p.signal&&p.signal!==crew.sig)msg('친구가 OK 신호를 보냈어요');
  crew.sig=p.signal;
- if(!V.duo&&p.photo&&V.photos.length&&Math.hypot(V.x-p.x,V.y-p.y)<9){V.duo=true;msg('버디 촬영 미션 완료 +80 DP')}
+ if(!V.duo&&p.photo&&V.photos.length&&Math.hypot(V.x-p.x,V.y-p.y,(V.ocean?.z||0)-(p.z||0))<9){V.duo=true;msg('버디 촬영 미션 완료 +80 DP')}
  }
 }
 let peerScript;
@@ -160,13 +161,13 @@ function connectCrew(host){
 setInterval(()=>{
  if(!crew.code)return;
  const v=V&&!V.done?V:null;
- const p={room:crew.code,from:crew.me,site:v?.st.id||'',x:v?.x||0,y:v?.y||0,dir:v?.dir||1,signal:v?.signal||0,photo:!!v?.photos.length};
+ const p={room:crew.code,from:crew.me,site:v?.st.id||'',z:v?.ocean?.z||0,x:v?.x||0,y:v?.y||0,dir:v?.dir||1,signal:v?.signal||0,photo:!!v?.photos.length};
  if(crew.link?.open)crew.link.send(p);else crew.bus?.postMessage(p);
  if(crew.paired&&Date.now()-crew.last>5000){crew.paired=false;crew.remote=null;crew.other=null;crewStatus(crew.code+' · 친구 연결 끊김')}
  if(v){
  const r=crew.remote,match=r&&r.site===p.site;
  $('signal9').hidden=!match;
- $('partner9').textContent=match?'친구 '+(r.x>v.x?'→ ':'← ')+Math.hypot(r.x-v.x,r.y-v.y).toFixed(1)+'m '+(v.duo?'✓':(Number(p.photo)+Number(!!r.photo))+'/2'):crew.paired?'같은 포인트 입수 대기':'친구 연결 대기';
+ $('partner9').textContent=match?'친구 '+(r.x>v.x?'→ ':'← ')+Math.hypot(r.x-v.x,r.y-v.y,(r.z||0)-(v.ocean?.z||0)).toFixed(1)+'m '+(v.duo?'✓':(Number(p.photo)+Number(!!r.photo))+'/2'):crew.paired?'같은 포인트 입수 대기':'친구 연결 대기';
  }
 },150);
 function drawFriend(c,v){

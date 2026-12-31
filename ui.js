@@ -82,7 +82,7 @@ function brief(st) {
     const suit = SUITS[g.suit], coldP = Math.round(Math.max(0, suit.warm - st.temp) * 3.5);
     const fN2 = g.gas === 'ean32' ? .68 : .79, t = S.tis.slice(), maxd = st.pr.reduce((a, p) => Math.max(a, p[1]), 0);
     const nd18 = ndlMin(t, 1 + Math.min(18, maxd) / 10, fN2), nd30 = ndlMin(t, 1 + Math.min(30, maxd) / 10, fN2);
-    let h = `<div class="bimg" style="background-image:url(img/bg/${st.bg}.webp)"><div>${esc(st.n)}</div></div><p>${esc(st.d)}</p>${expeditionOptions()}
+    let h = `<div class="bimg" style="background-image:url(img/bg/${st.bg}.webp)"><div>${esc(st.n)}</div></div><p>${esc(st.d)}</p>${S.first10?'<p class="note">3D 탐험 · 왼쪽 스틱으로 이동하고 화면을 밀어 둘러보세요. 상승·하강 버튼을 놓으면 수심을 유지해요. 전방 표시를 누르면 시선이 돌아와요.</p>':''}${expeditionOptions()}
     <div class="stat"><span>수온 <b>${st.temp}°C</b></span><span>시야 <b>${st.vis}m</b></span><span>해류 <b>${st.cur > .25 ? '강함' : st.cur > .07 ? '보통' : '약함'}</b></span><span>최대 <b>${Math.round(maxd)}m</b></span></div>
     <div class="sec">잠수복</div><div class="chips">${Object.keys(SUITS).map(k => `<button class="chip ${g.suit === k ? 'on' : ''}" data-suit="${k}" ${suitOk(k) ? '' : 'disabled'}>${SUITS[k].n}</button>`).join('')}</div>
     <p class="note">${coldP ? `물이 차가워요. 이 옷이면 공기를 약 ${coldP}% 더 써요.` : '이 수온에 알맞아요.'} 웨이트는 옷에 맞춰 자동으로 달아요.</p>
@@ -309,7 +309,7 @@ function cupBox() {
 async function openRank() { rankRender(); await rankInit(); if ($('shT').textContent === '랭킹') rankRender(); }
 function openLogbook() {
   if (!S.logs.length) { sheet('로그북', '', '<p class="note">아직 기록이 없어요. 첫 다이빙을 떠나 보세요.</p>'); return; }
-  let h = '<div class="list">' + S.logs.slice().reverse().map(r => `<div class="lg"><div class="lgh"><b>#${r.no} ${esc(r.siteN)}${r.mode9!=null?'<br><small>'+modes[r.mode9]+' · '+skies[r.sky9]+(r.duo?' · 버디 ✓':'')+'</small>':''}</b><span class="gr g${r.grade}">${r.grade}</span></div><div class="lgs">${r.maxD}m · ${r.min}분 · ${r.bar0}→${r.bar1}bar · ${r.gas} · ${r.temp}°C</div><div class="lgs">${r.seen.slice(0, 8).map(id => esc(SPC[id].n)).join(', ')}${r.seen.length > 8 ? ' 외' : ''}</div>${r.viol.length ? `<div class="lgv">${r.viol.map(esc).join(' · ')}</div>` : ''}<button class="btn s ghost" data-card="${r.no}">로그 카드</button></div>`).join('') + '</div>';
+  let h = '<div class="list">' + S.logs.slice().reverse().map(r => `<div class="lg"><div class="lgh"><b>#${r.no} ${esc(r.siteN)}${r.first10?' · 3D':''}${r.mode9!=null?'<br><small>'+modes[r.mode9]+' · '+skies[r.sky9]+(r.duo?' · 버디 ✓':'')+'</small>':''}</b><span class="gr g${r.grade}">${r.grade}</span></div><div class="lgs">${r.maxD}m · ${r.min}분 · ${r.bar0}→${r.bar1}bar · ${r.gas} · ${r.temp}°C</div><div class="lgs">${r.seen.slice(0, 8).map(id => esc(SPC[id].n)).join(', ')}${r.seen.length > 8 ? ' 외' : ''}</div>${r.viol.length ? `<div class="lgv">${r.viol.map(esc).join(' · ')}</div>` : ''}<button class="btn s ghost" data-card="${r.no}">로그 카드</button></div>`).join('') + '</div>';
   sheet('로그북', `${S.logs.length}회 · 총 ${S.totalMin}분`, h);
   $('shB').querySelectorAll('[data-card]').forEach(b => b.onclick = () => logCard(S.logs[+b.dataset.card - 1]));
 }
@@ -350,14 +350,16 @@ function homeDraw(c, dt) {
 // ── 루프·입력
 let last = 0;
 function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; cv.width = VW * DPR; cv.height = VH * DPR; cv.style.width = VW + 'px'; cv.style.height = VH + 'px'; }
-function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (MODE === 'dive' && V) { if (!V.q) diveUpdate(dt); if (V) diveDraw(ctx); } else homeDraw(ctx, dt); }
+function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (MODE === 'dive' && V) { if (!V.q) diveUpdate(dt); if (V) V.ocean?Ocean.draw(ctx,V):diveDraw(ctx); } else homeDraw(ctx, dt); }
 function boot() {
   cv = $('c'); ctx = cv.getContext('2d'); load(); resize(); addEventListener('resize', resize);
-  setupExpedition();homeRender();
+  setupExpedition();Ocean.bind();
+  const view10=on=>{S.first10=on;if(!imgLeft)$('bSites').textContent=on?'3D 다이빙 가기':'2D 다이빙 가기';$('three10').setAttribute('aria-pressed',String(on));$('two10').setAttribute('aria-pressed',String(!on))};
+  view10(S.first10!==false);$('three10').onclick=()=>view10(true);$('two10').onclick=()=>view10(false);homeRender();
   $('bSites').onclick = () => { audio(); openSites(); }; $('bLog').onclick = openLogbook; $('bDex').onclick = openDex; $('bCrs').onclick = openCourses; $('bShop').onclick = openShop; $('bBdg').onclick = openBadges; $('bRank').onclick = openRank;
   $('shX').onclick = closeSheet; $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
   const dpos = e => ({ x: e.clientX, y: e.clientY });
-  cv.addEventListener('pointerdown', e => { if (MODE === 'dive' && V) { audio(); V.tgt = dpos(e); cv.setPointerCapture && cv.setPointerCapture(e.pointerId); } });
+  cv.addEventListener('pointerdown', e => { if (MODE === 'dive' && V && !V.ocean) { audio(); V.tgt = dpos(e); cv.setPointerCapture && cv.setPointerCapture(e.pointerId); } });
   cv.addEventListener('pointermove', e => { if (MODE === 'dive' && V && V.tgt) V.tgt = dpos(e); });
   ['pointerup', 'pointercancel'].forEach(k => cv.addEventListener(k, () => { if (V) V.tgt = null; }));
   const hold = (id, key) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); audio(); if (V) V.keys[key] = true; b.setPointerCapture && b.setPointerCapture(e.pointerId); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(k => b.addEventListener(k, () => { if (V) V.keys[key] = false; })); };
@@ -373,7 +375,7 @@ function boot() {
   addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
   setTimeout(rankInit, 1500);
   requestAnimationFrame(t => { last = t; loop(t); });
-  const wait = () => { const p = 1 - imgLeft / imgTotal; $('bSites').textContent = p < 1 ? `그림 불러오는 중 ${Math.round(p * 100)}%` : '다이빙 가기'; $('bSites').disabled = p < 1; if (p < 1) setTimeout(wait, 150); };
+  const wait = () => { const p = 1 - imgLeft / imgTotal; $('bSites').textContent = p < 1 ? `그림 불러오는 중 ${Math.round(p * 100)}%` : ''+(S.first10?'3D 다이빙 가기':'2D 다이빙 가기'); $('bSites').disabled = p < 1; if (p < 1) setTimeout(wait, 150); };
   wait();
 }
 boot();
