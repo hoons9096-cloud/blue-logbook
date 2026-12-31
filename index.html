@@ -115,16 +115,46 @@ select{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radius:12
 .knq{font-size:18px;line-height:1.45;margin:6px 0 12px}.kn{color:#ffe08a;font-weight:800}.kna{text-align:left;white-space:normal;line-height:1.4}.kna.right{background:rgba(80,220,140,.3);border-color:#5fe0a0}.kna.wrong{background:rgba(255,100,100,.25);border-color:#ff8f8f}.kna:disabled{opacity:1}
 .knst{display:flex;flex-direction:column;gap:6px;margin:8px 0}.knst div{display:flex;align-items:center;gap:8px;font-size:13px}.knst span{width:130px}.knst .tr{flex:1;height:8px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden}.knst .tr i{display:block;height:100%;background:linear-gradient(90deg,#4fd1ff,#8fffb0)}.knst b{width:40px;text-align:right}.aqb{background:rgba(255,255,255,.05);border-radius:14px;padding:10px 12px}
 .kres{font-size:28px;font-weight:900;text-align:center;margin:2px 0 6px}
+
+#home{overflow-y:auto;justify-content:safe flex-end}
+#home>*{flex-shrink:0}
+#home h1{padding-top:3vh}
+#home h1 small,#bCrew,#bGallery{color:#7cf5df}
+#bSites{background:linear-gradient(110deg,#85f8d7,#56c9ff);color:#042740}
+#rig9{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));left:calc(50% + 12px);display:flex;gap:4px;transform:translateX(-50%);flex-direction:column;align-items:center}
+#rig9 button,.crew9 input,.options9 select{pointer-events:auto;border:1px solid #74e2d96b;background:#092c40ee;color:#afffed;border-radius:14px;padding:10px 12px;font-size:14px;font-weight:700;min-height:42px}
+#partner9:not(:empty){white-space:nowrap;background:#03152cbe;color:#97ffe1;padding:4px 8px;border-radius:8px;font-size:11px}
+#rig9:has(#signal9:not([hidden])){flex-direction:row;bottom:calc(12px + env(safe-area-inset-bottom))}
+#rig9 #signal9,#rig9 #lens9{padding:6px 9px}
+#partner9{position:absolute;bottom:46px}
+.options9{display:flex;gap:8px;margin-top:12px}
+.options9 select{flex:1;width:45%}
+.crew9{display:grid;gap:12px;line-height:1.65}
+.crew9 input{width:100%;letter-spacing:4px;text-align:center;font-size:18px}
+#status9{color:#7ff5d7}
+.atlas{position:relative;background:radial-gradient(ellipse at 70% 60%,#10435d,#07192c);border-radius:18px;overflow:hidden}
+.atlas svg{display:block}
+.atlas button{position:absolute;transform:translate(-50%,-50%);background:#0a1d35;color:#e2f8ff;box-shadow:0 0 0 3px #65d9ff20;width:23px;height:23px;font-size:11px;font-weight:bold;border:1px solid #7edfff;border-radius:50%;padding:0}
+.atlas button.visited{background:#7effda;color:#062538}
+.gallery9{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.gallery9 img{display:block;width:100%;border-radius:12px;margin-bottom:6px}
+.gallery9 a{color:#bef5ff;text-decoration:none;font-size:13px}
+@media(max-height:650px){#home{gap:6px}#home h1{font-size:32px;padding-top:0}#home h1 em{display:none}}
+@media(max-width:390px){#rig9 #signal9,#rig9 #lens9{font-size:12px;padding:4px}#rig9{left:54%}}
+#home .grid4{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+#home .grid4 .btn{padding:12px 0;white-space:nowrap}
+#rig9 [hidden]{display:none!important}
+@media(max-width:365px){#home .grid4 .btn{font-size:11px}#bcd{transform:scale(.82);transform-origin:bottom left}#camBtn{transform:scale(.85);transform-origin:bottom right}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="home">
-  <h1><small>BLUE LOGBOOK</small>블루 로그북<em>실제처럼 숨 쉬고, 가라앉고, 떠오르는 스쿠버다이빙. 다이브 컴퓨터를 보며 버디와 함께 바다를 누비고, 내가 찍은 사진으로 로그북과 도감을 채워요.</em></h1>
+  <h1><small>BLUE LOGBOOK　/　V9</small>블루 로그북<em>열두 곳의 바다, 나만의 수중 사진 여행</em></h1>
   <div id="card"></div>
   <div id="courseTip"></div>
   <button class="btn g" id="bSites">다이빙 가기</button>
-  <div class="grid4"><button class="btn" id="bLog">로그북</button><button class="btn" id="bDex">생물 도감</button><button class="btn" id="bCrs">라이선스</button><button class="btn" id="bShop">장비 가게</button><button class="btn" id="bBdg">배지·레벨</button><button class="btn" id="bRank">랭킹</button></div>
+  <div class="grid4"><button class="btn" id="bLog">로그북</button><button class="btn" id="bDex">생물 도감</button><button class="btn" id="bCrs">라이선스</button><button class="btn" id="bShop">장비 가게</button><button class="btn" id="bBdg">배지·레벨</button><button class="btn" id="bRank">랭킹</button><button class="btn" id="bGallery">사진전</button><button class="btn" id="bCrew">버디 연결</button></div>
 </div>
 <div id="diveUI" class="off">
   <div id="comp">
@@ -140,15 +170,17 @@ select{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radius:12
   <div id="dmsg"></div>
   <div id="bcd"><div class="gauge"><div id="bcdNeedle"></div><div id="bcdTxt">중성</div></div><div class="bb"><button class="cbtn" id="defBtn"><b>−</b>배기</button><button class="cbtn" id="infBtn"><b>+</b>급기</button></div></div>
   <div id="midB"><button id="okBtn" class="off">OK 신호</button><button id="hookBtn" class="off">리프 훅</button><button id="exitBtn" class="off">출수하기</button></div>
-  <button id="camBtn"><span>사진</span></button><button class="cbtn" id="dpvBtn"><b>»</b>스쿠터</button>
+  <div id="rig9"><span id="partner9"></span><button id="signal9" hidden>친구 OK</button><button id="lens9">표준</button></div><button id="camBtn"><span>사진</span></button><button class="cbtn" id="dpvBtn"><b>»</b>스쿠터</button>
   <div id="pol"></div>
 </div>
 <div id="sheet"><div class="box"><div class="hd"><div><h2 id="shT"></h2><div id="shS"></div></div><button id="shX">✕</button></div><div id="shB"></div></div></div>
 <div id="modal"><div id="mB"></div></div>
 <script src="data.js"></script>
 <script src="know.js"></script>
-<script src="game.js"></script>
-<script src="draw.js"></script>
-<script src="ui.js"></script>
+<script src="game.js?v=9"></script>
+<script src="draw.js?v=9"></script>
+<script src="expedition.js?v=9"></script>
+<script src="ui.js?v=9"></script>
 </body>
 </html>
+

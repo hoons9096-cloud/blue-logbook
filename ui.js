@@ -64,10 +64,11 @@ function openSites() {
     const lock = st.cert === 'aow' && !S.cert.aow && S.course !== 'aow';
     const maxd = st.pr.reduce((a, p) => Math.max(a, p[1]), 0), mind = st.pr.reduce((a, p) => Math.min(a, p[1]), 99);
     const cnt = S.logs.filter(l => l.site === st.id).length, fd = ((S.finds || {})[st.id] || []).length, sps = [...new Set(st.sp.map(x => x[0]))], sn = sps.filter(id => S.spc[id]).length;
-    h += `<button class="site ${lock ? 'lock' : ''}" data-s="${st.id}" style="background-image:linear-gradient(90deg,rgba(4,20,40,.92) 35%,rgba(4,20,40,.35)),url(img/bg/${st.bg}.webp)"><div class="sn">${esc(st.n)}</div><div class="sm">${mind}–${Math.round(maxd)}m · 수온 ${st.temp}° · 시야 ${st.vis}m · 해류 ${st.cur > .25 ? '강' : st.cur > .07 ? '중' : '약'}${cnt ? ` · ${cnt}회` : ''}</div><div class="sd">${esc(st.d)}</div><div class="sc">생물 ${sn}/${sps.length} · 숨은 물건 ${fd}/3</div>${lock ? '<div class="tag">어드밴스드 자격 필요</div>' : ''}</button>`;
+    h += `<button class="site ${lock ? 'lock' : ''}" data-s="${st.id}" style="background-image:linear-gradient(90deg,rgba(4,20,40,.92) 35%,rgba(4,20,40,.35)),url(img/bg/${st.bg}.webp)"><div class="sn">${SITES.indexOf(st)+1} · ${esc(st.n)}</div><div class="sm">${mind}–${Math.round(maxd)}m · 수온 ${st.temp}° · 시야 ${st.vis}m · 해류 ${st.cur > .25 ? '강' : st.cur > .07 ? '중' : '약'}${cnt ? ` · ${cnt}회` : ''}</div><div class="sd">${esc(st.d)}</div><div class="sc">생물 ${sn}/${sps.length} · 숨은 물건 ${fd}/3</div>${lock ? '<div class="tag">어드밴스드 자격 필요</div>' : ''}</button>`;
   });
   h += '</div>';
-  sheet('다이빙 포인트', '어디로 갈까요?', h);
+  sheet('다이빙 포인트', '어디로 갈까요?', atlas()+h);
+  $('shB').querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>{const card=$('shB').querySelectorAll('[data-s]')[+b.dataset.pin];card.scrollIntoView({block:'center'});card.animate([{opacity:.35},{opacity:1}],600)});
   $('shB').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const st = SITES.find(s => s.id === b.dataset.s); if (b.classList.contains('lock')) return; closeSheet(); brief(st); });
 }
 function brief(st) {
@@ -81,7 +82,7 @@ function brief(st) {
     const suit = SUITS[g.suit], coldP = Math.round(Math.max(0, suit.warm - st.temp) * 3.5);
     const fN2 = g.gas === 'ean32' ? .68 : .79, t = S.tis.slice(), maxd = st.pr.reduce((a, p) => Math.max(a, p[1]), 0);
     const nd18 = ndlMin(t, 1 + Math.min(18, maxd) / 10, fN2), nd30 = ndlMin(t, 1 + Math.min(30, maxd) / 10, fN2);
-    let h = `<div class="bimg" style="background-image:url(img/bg/${st.bg}.webp)"><div>${esc(st.n)}</div></div><p>${esc(st.d)}</p>
+    let h = `<div class="bimg" style="background-image:url(img/bg/${st.bg}.webp)"><div>${esc(st.n)}</div></div><p>${esc(st.d)}</p>${expeditionOptions()}
     <div class="stat"><span>수온 <b>${st.temp}°C</b></span><span>시야 <b>${st.vis}m</b></span><span>해류 <b>${st.cur > .25 ? '강함' : st.cur > .07 ? '보통' : '약함'}</b></span><span>최대 <b>${Math.round(maxd)}m</b></span></div>
     <div class="sec">잠수복</div><div class="chips">${Object.keys(SUITS).map(k => `<button class="chip ${g.suit === k ? 'on' : ''}" data-suit="${k}" ${suitOk(k) ? '' : 'disabled'}>${SUITS[k].n}</button>`).join('')}</div>
     <p class="note">${coldP ? `물이 차가워요. 이 옷이면 공기를 약 ${coldP}% 더 써요.` : '이 수온에 알맞아요.'} 웨이트는 옷에 맞춰 자동으로 달아요.</p>
@@ -91,7 +92,7 @@ function brief(st) {
     <div class="sec">이번 다이빙 미션</div><ul class="notes">${mis.map(m => `<li class="ok">${esc(m.t)} <b style="float:right;color:#ffe08a">+${m.dp} DP</b></li>`).join('')}</ul>
     <div class="sec">브리핑</div><ul class="tips"><li>내 자격 최대 수심은 <b>${crs && crs.lim ? crs.lim : certLim()}m</b>. 버디와 9m 이내로 붙어 다녀요.</li><li>공기 <b>70bar</b>에 돌아가기 시작하고, <b>50bar</b> 이상 남기고 올라와요.</li><li>10m보다 깊이 갔다면 5m에서 <b>3분 안전 정지</b>. 상승은 분당 9m보다 천천히.</li><li>산호와 생물은 만지지 않아요. 바닥에 닿지 않게 부력을 맞춰요.</li>${st.hook ? '<li>벽 끝 해류가 세요. 벽 끝 바닥 가까이에서 <b>리프 훅</b>을 걸면 상어를 편하게 볼 수 있어요.</li>' : ''}</ul>
     <button class="btn g full" id="goB">입수하기</button>`;
-    modal(h);
+    modal(h); bindOptions();
     $('mB').querySelectorAll('[data-suit]').forEach(b => b.onclick = () => { g.suit = b.dataset.suit; render(); });
     $('mB').querySelectorAll('[data-tank]').forEach(b => b.onclick = () => { g.tank = b.dataset.tank; render(); });
     $('mB').querySelectorAll('[data-gas]').forEach(b => b.onclick = () => { g.gas = b.dataset.gas; render(); });
@@ -106,6 +107,7 @@ function showResult(r, newSp, newPh, certGot) {
   (r.lics || []).forEach(k => { h += `<div class="crs ok"><b>${CERTS[k].n} 라이선스를 받았어요!</b><br>${CERTS[k].d}</div>`; });
   pushRank();
   h += `<div class="csw">클럽 점수 <b>${fmt(r.cs)}</b> <span class="${r.csd < 0 ? 'neg' : 'pos'}">${r.csd < 0 ? '−' : '+'}${Math.abs(r.csd)}</span>${r.cupR ? `<br><small>🏆 ${esc(r.cupR.name)} ${r.cupR.over ? '· 합계에 넣는 다이빙 수를 넘었어요' : `+${r.cupR.add}점 → ${r.cupR.p}점 (${r.cupR.n}회)`}</small>` : ''}</div>`;
+  h += `<div class="note">${modes[r.mode9]} · ${skies[r.sky9]} · ${r.special.join(" ")} ${r.duo?"버디 미션 성공":""} ${r.extra9?"보너스 +"+r.extra9+" DP 포함":""}</div>`;
   h += `<div class="dpw">+${r.dp} DP${r.lvUp ? ` · <b>레벨 업! Lv.${r.lvUp + 1} ${LEVELS[r.lvUp][1]}</b>` : ''}</div>`;
   if (r.mis && r.mis.length) h += `<div class="sec">미션 ${r.mis.filter(m => m.ok).length}/${r.mis.length}</div><ul class="notes">${r.mis.map(m => `<li class="${m.ok ? 'ok' : 'bad'}">${m.ok ? '✓' : '✗'} ${esc(m.t)}${m.ok ? ` <b style="float:right;color:#ffe08a">+${m.dp}</b>` : ''}</li>`).join('')}</ul>`;
   if (r.found && r.found.length) h += `<div class="sec">숨은 물건</div><div class="seen">${r.found.map(n => `<span class="nw">${esc(n)}</span>`).join('')}</div>`;
@@ -124,7 +126,7 @@ function showResult(r, newSp, newPh, certGot) {
   if (!r.touch) notes.push(['ok', '한 번도 바닥에 닿지 않았어요. 부력 조절 최고!']);
   h += `<div class="sec">평가 · ${r.score}점</div><ul class="notes">${notes.map(([k, t]) => `<li class="${k}">${esc(t)}</li>`).join('')}</ul>`;
   if (r.qz && r.qz.length) h += `<div class="sec">다이빙 중 문제 ${r.qz.filter(x => x.ok).length}/${r.qz.length}</div><ul class="notes">${r.qz.map(x => `<li class="${x.ok ? 'ok' : 'bad'}">${x.ok ? '✓' : '✗'} ${esc(x.t)}${x.ok ? ' <b style="float:right;color:#ffe08a">+15</b>' : ''}</li>`).join('')}</ul>`;
-  const aq = S.qOff ? null : pickKnow('after'); if (aq) h += `<div class="sec">수면 휴식 문제</div><div id="aqB" class="aqb"></div>`;
+  const aq = r.mode9===1 ? pickKnow('after') : null; if (aq) h += `<div class="sec">수면 휴식 문제</div><div id="aqB" class="aqb"></div>`;
   h += `<div class="sec">수면 휴식</div><p class="note">몸에 남은 질소는 쉬는 동안 빠져요. 오래 쉴수록 다음 다이빙의 무감압 시간이 길어져요.</p>
   <div class="row"><button class="btn" data-si="60">1시간 쉬기</button><button class="btn" data-si="120">2시간 쉬기</button><button class="btn g" data-si="day">다음 날</button></div>
   <button class="btn full ghost" id="cardB">로그 카드 이미지로 저장</button>`;
@@ -307,7 +309,7 @@ function cupBox() {
 async function openRank() { rankRender(); await rankInit(); if ($('shT').textContent === '랭킹') rankRender(); }
 function openLogbook() {
   if (!S.logs.length) { sheet('로그북', '', '<p class="note">아직 기록이 없어요. 첫 다이빙을 떠나 보세요.</p>'); return; }
-  let h = '<div class="list">' + S.logs.slice().reverse().map(r => `<div class="lg"><div class="lgh"><b>#${r.no} ${esc(r.siteN)}</b><span class="gr g${r.grade}">${r.grade}</span></div><div class="lgs">${r.maxD}m · ${r.min}분 · ${r.bar0}→${r.bar1}bar · ${r.gas} · ${r.temp}°C</div><div class="lgs">${r.seen.slice(0, 8).map(id => esc(SPC[id].n)).join(', ')}${r.seen.length > 8 ? ' 외' : ''}</div>${r.viol.length ? `<div class="lgv">${r.viol.map(esc).join(' · ')}</div>` : ''}<button class="btn s ghost" data-card="${r.no}">로그 카드</button></div>`).join('') + '</div>';
+  let h = '<div class="list">' + S.logs.slice().reverse().map(r => `<div class="lg"><div class="lgh"><b>#${r.no} ${esc(r.siteN)}${r.mode9!=null?'<br><small>'+modes[r.mode9]+' · '+skies[r.sky9]+(r.duo?' · 버디 ✓':'')+'</small>':''}</b><span class="gr g${r.grade}">${r.grade}</span></div><div class="lgs">${r.maxD}m · ${r.min}분 · ${r.bar0}→${r.bar1}bar · ${r.gas} · ${r.temp}°C</div><div class="lgs">${r.seen.slice(0, 8).map(id => esc(SPC[id].n)).join(', ')}${r.seen.length > 8 ? ' 외' : ''}</div>${r.viol.length ? `<div class="lgv">${r.viol.map(esc).join(' · ')}</div>` : ''}<button class="btn s ghost" data-card="${r.no}">로그 카드</button></div>`).join('') + '</div>';
   sheet('로그북', `${S.logs.length}회 · 총 ${S.totalMin}분`, h);
   $('shB').querySelectorAll('[data-card]').forEach(b => b.onclick = () => logCard(S.logs[+b.dataset.card - 1]));
 }
@@ -351,7 +353,7 @@ function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); VW = innerW
 function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (MODE === 'dive' && V) { if (!V.q) diveUpdate(dt); if (V) diveDraw(ctx); } else homeDraw(ctx, dt); }
 function boot() {
   cv = $('c'); ctx = cv.getContext('2d'); load(); resize(); addEventListener('resize', resize);
-  homeRender();
+  setupExpedition();homeRender();
   $('bSites').onclick = () => { audio(); openSites(); }; $('bLog').onclick = openLogbook; $('bDex').onclick = openDex; $('bCrs').onclick = openCourses; $('bShop').onclick = openShop; $('bBdg').onclick = openBadges; $('bRank').onclick = openRank;
   $('shX').onclick = closeSheet; $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
   const dpos = e => ({ x: e.clientX, y: e.clientY });
@@ -403,10 +405,10 @@ function knowInline(box, q, tag, onAns) {
 function knowStat() { const qz = S.qz || {}; return Object.keys(KNOW_T).map(t => { const L = KNOW.filter(q => q.t === t); return [t, L.filter(q => qz[q.id]).length, L.length]; }); }
 function knowSection() {
   const st = knowStat(), got = st.reduce((a, x) => a + x[1], 0);
-  return `<div class="sec">오픈워터 지식 ${got}/${KNOW.length}</div><p class="note">다이빙 중 상황이 생기면 그 상황에 맞는 문제가 나와요(한 번에 최대 3개). 맞히면 +15 DP. 오픈워터 최종 시험이 다루는 내용을 게임에 맞게 새로 쓴 문제예요.</p><div class="knst">${st.map(([t, a, n]) => `<div><span>${esc(KNOW_T[t])}</span><div class="tr"><i style="width:${Math.round(a / n * 100)}%"></i></div><b>${a}/${n}</b></div>`).join('')}</div><div class="row"><button class="btn s g" id="kRev">못 맞힌 문제 5개 복습</button><button class="btn s ghost" id="kTog">다이빙 중 문제 ${S.qOff ? '켜기' : '끄기'}</button></div>`;
+  return `<div class="sec">오픈워터 지식 ${got}/${KNOW.length}</div><p class="note">다이빙 중 상황이 생기면 그 상황에 맞는 문제가 나와요(한 번에 최대 3개). 맞히면 +15 DP. 오픈워터 최종 시험이 다루는 내용을 게임에 맞게 새로 쓴 문제예요.</p><div class="knst">${st.map(([t, a, n]) => `<div><span>${esc(KNOW_T[t])}</span><div class="tr"><i style="width:${Math.round(a / n * 100)}%"></i></div><b>${a}/${n}</b></div>`).join('')}</div><div class="row"><button class="btn s g" id="kRev">못 맞힌 문제 5개 복습</button><button class="btn s ghost" id="kTog">다이빙 중 문제 ${S.mode9!==1 ? '켜기' : '끄기'}</button></div>`;
 }
 function knowBind() {
-  $('kTog').onclick = () => { S.qOff = !S.qOff; persist(); openCourses(); };
+  $('kTog').onclick = () => { S.qOff = S.mode9===1; S.mode9=S.qOff?0:1; persist(); openCourses(); };
   $('kRev').onclick = () => { const n = KNOW.filter(q => !(S.qz || {})[q.id]); const L = shuffle((n.length ? n : KNOW).slice()).slice(0, 5); review(L, 0, 0); };
 }
 function review(L, i, right) {
@@ -415,3 +417,4 @@ function review(L, i, right) {
   let ok0 = false; knowInline($('rvX'), L[i], `복습 ${i + 1}/${L.length}`, ok => { ok0 = ok; $('rvN').style.display = ''; });
   $('rvN').onclick = () => review(L, i + 1, right + (ok0 ? 1 : 0));
 }
+

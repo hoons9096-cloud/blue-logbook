@@ -53,9 +53,9 @@ function startDive(site, opt) {
   V.qw = {}; V.qN = 0; V.qCd = 1.5; V.q = null; V.qRes = []; V.it = S.items || {}; V.mis = opt.mis || []; V.found = []; V.hookPh = false;
   const got = (S.finds && S.finds[site.id]) || [];
   V.finds = (FINDS[site.id] || []).map((f, i) => ({ i, x: f[0], n: f[1], d: f[2], y: solidAt(site, f[0]) - .25, got: got.includes(i) }));
-  spawnLife(site);
+  initTrip(V); spawnLife(V.st);
   MODE = 'dive'; showDiveUI(true);
-  msg(`${site.n} · 수온 ${site.temp}°C · 시야 ${site.vis}m`, 3);
+  msg(`${site.n} · 수온 ${site.temp}°C · 시야 ${V.st.vis.toFixed(1)}m`, 3);
   if (!S.logs.length) setTimeout(() => V && msg('왼쪽 아래 배기(−)를 눌러 BCD 공기를 빼면 천천히 가라앉아요', 5), 3200);
 }
 function makeMissions(st) {
@@ -118,7 +118,7 @@ function violate(k, t) { if (V.viol.some(v => v.k === k)) return; V.viol.push({ 
 // ── 갱신
 function diveUpdate(dt) {
   const v = V; if (!v || v.done) return;
-  const dtr = dt * TS, st = v.st; v.t += dtr;
+  const dtr = dt * TS, st = v.st; v.t += dtr; currents(v,dt);
   // 입력
   let ix = 0, iy = 0; if (v.keys.l) ix--; if (v.keys.r) ix++; if (v.keys.u) iy--; if (v.keys.d) iy++;
   if (v.tgt) { const wx = (v.tgt.x / DK + v.cam.x) / PXM, wy = (v.tgt.y / DK + v.cam.y) / PXM, dx = wx - v.x, dy = wy - v.y, l = Math.hypot(dx, dy); if (l > .25) { ix = dx / l; iy = dy / l; } }
@@ -190,12 +190,12 @@ function diveUpdate(dt) {
   for (let i = v.parts.length - 1; i >= 0; i--) { const p = v.parts[i]; p.life -= dtr; p.x += p.vx * dtr; p.y += p.vy * dtr; if (p.k === 'bub') { p.vy -= .02 * dtr; p.x += Math.sin(p.y * 3 + i) * .002 * dtr; if (p.y < 0) p.life = 0; } else p.vx += (cur * .6 - p.vx) * .02; if (p.life <= 0) v.parts.splice(i, 1); }
   if (v.parts.length > 500) v.parts.splice(0, 100);
   // 카메라
-  const vw = VW / DK, vh = VH / DK, tx = v.x * PXM - vw * .45 + v.vx * TS * PXM * .2, ty = v.y * PXM - vh * .45;
+  const vw = VW / DK, vh = VH / DK, tx = v.x * PXM - vw * (.5 - v.dir*(v.lens===1?.13:.05)) + v.vx * TS * PXM * .2, ty = v.y * PXM - vh * .45;
   v.cam.x += (clamp(tx, 0, st.L * PXM - vw) - v.cam.x) * Math.min(1, dt * 3);
   v.cam.y += (clamp(ty, -vh * .35, (st.pr.reduce((a, p) => Math.max(a, p[1]), 0) + 6) * PXM - vh) - v.cam.y) * Math.min(1, dt * 3);
   v.flash -= dt;
   hudDive();
-  knowTick(v, dt);
+  if(v.mode===1 && v.t>6*TS && v.y>1) knowTick(v, dt);
 }
 function bcdAdj(dt, s) { const v = V; if (!v) return; const P = 1 + v.y / 10; if (s > 0) { if (v.bar > 1) v.bcd = Math.min(16, v.bcd + dt * TS * .6 * P / P * 1); } else { v.bcd = Math.max(0, v.bcd - dt * TS * 1.1); if (v.bcd > 0 && Math.random() < dt * 20) v.parts.push({ k: 'bub', x: v.x - v.dir * .1, y: v.y - .6, vx: rnd(-.02, .02), vy: -.25, life: 60, s: rnd(1, 2.4) }); } }
 function exhale(x, y, n) { for (let i = 0; i < n; i++) V.parts.push({ k: 'bub', x: x + rnd(-.1, .1), y: y + rnd(-.1, .1), vx: rnd(-.02, .02), vy: rnd(-.35, -.2), life: 80, s: rnd(1.2, 3.2) }); }
@@ -250,7 +250,7 @@ function updateLife(dt, dtr) {
   });
   v.schools.forEach(s => {
     s.ph += dtr * .02; const dx = s.cx - v.x, dy = s.cy - v.y, d = Math.hypot(dx, dy);
-    if (s.id !== 'sardine') { s.cx = s.hx + Math.sin(s.ph * .7) * 6; s.cy += Math.sin(s.ph) * .002 * dtr; }
+    if(s.nursery){s.cx=s.hx+Math.sin(s.ph)*1.1;} else if (s.id !== 'sardine') { s.cx = s.hx + Math.sin(s.ph * .7) * 6; s.cy += Math.sin(s.ph) * .002 * dtr; }
     else { s.cx += Math.sin(s.ph * .5) * .004 * dtr; }
     if (d < 6 && s.id === 'sardine' && d < 3 && !v.seen.sardine) v.seen.sardine = 1;
     if (d < s.r + 3 && !v.seen[s.id]) { v.seen[s.id] = 1; if (!S.spc[s.id]) msg(`처음 보는 생물: ${s.sp.n} 떼`, 2.2); }
@@ -262,7 +262,7 @@ function updateLife(dt, dtr) {
 function shoot() {
   const v = V; if (!v || v.done || v.flash > 0) return;
   v.flash = .35; beep(4);
-  const fx = v.x + v.dir * 2.1, fy = v.y + .1, fw = 3.4, fh = 2.3;
+  const [reach,fw]=optic(v),fx=v.x+v.dir*reach,fy=v.y+.1,fh=fw*2.3/3.4;
   const cands = [];
   v.fish.forEach(f => { if (f.kind === 'pass' && !f.on) return; const s = dsz(f.sp); if (Math.abs(f.x - fx) < fw / 2 + s * .2 && Math.abs(f.y - fy) < fh / 2 + s * .2) cands.push({ id: f.id, f, s }); });
   v.schools.forEach(s => { const inF = s.mem.filter(m => Math.abs(m.x - fx) < fw / 2 && Math.abs(m.y - fy) < fh / 2).length; if (inF >= 4) cands.push({ id: s.id, f: { x: fx, y: fy, vx: 0, vy: 0, hide: 0 }, s: fw * .5, school: inF }); });
@@ -275,9 +275,9 @@ function shoot() {
     const cen = 1 - clamp(Math.hypot((c.f.x - fx) / (fw / 2), (c.f.y - fy) / (fh / 2)) * .5, 0, .6);
     const still = 1 - clamp(Math.hypot(c.f.vx, c.f.vy) * 1.2, 0, .4);
     const macro = sp.macro ? (d < (v.it.macro ? 2.6 : 1.6) ? 1 : .35) : 1, light = v.it.strobe ? 1.08 : 1 - clamp(v.y / 60, 0, .3), silt = 1 - v.silt * .5, hide = 1 - (c.f.hide || 0) * .6;
-    const sc = fillS * cen * still * macro * light * silt * hide;
+    const sc = fillS * cen * (v.it.gyro?(1+still)/2:still) * macro * light * silt * hide;
     const stars = clamp(Math.round(sc * 5.4) + (sp.macro && v.it.macro ? 1 : 0), 1, 5);
-    if (!best || stars > best.stars || (stars === best.stars && sp.r > SPC[best.id].r)) best = { id: c.id, stars };
+    if (!best || stars > best.stars || (stars === best.stars && sp.r > SPC[best.id].r)) best = { id: c.id, stars, action:moment9(c) };
   });
   if (!best) { v.snap = { stars: 0 }; msg('너무 멀어 위장한 생물이 잘 안 보여요'); return; }
   v.snap = { ...best, fx, fy, fw, fh };
@@ -293,7 +293,7 @@ function grabSnap(c) {
   const url = t.toDataURL('image/jpeg', .72);
   const prev = v.photos.find(p => p.id === sn.id);
   if (!prev || prev.stars < sn.stars) { if (prev) v.photos.splice(v.photos.indexOf(prev), 1); v.photos.push({ id: sn.id, stars: sn.stars, img: url }); }
-  showPolaroid(url, SPC[sn.id].n, sn.stars);
+  if(sn.action && sn.stars>=3)v.special.add(sn.action); showPolaroid(url, SPC[sn.id].n+(sn.action?" · "+sn.action:""), sn.stars);
 }
 
 // ── 출수
@@ -328,7 +328,7 @@ function endDive(kind) {
   S.sac = Math.max(11, +(S.sac - (v.viol.length ? 0 : .35)).toFixed(2));
   const misDp = r.mis.filter(m => m.ok).reduce((a, m) => a + m.dp, 0); S.misDone = (S.misDone || 0) + r.mis.filter(m => m.ok).length;
   r.dp = Math.round(Math.max(10, r.score * .8) + v.photos.reduce((a, p) => a + p.stars * 4, 0) + misDp + v.found.length * 50 + newSp.length * 10 + v.qRes.filter(x => x.ok).length * 15);
-  const lv0 = lvOf(S.xp || 0); S.dp = (S.dp || 0) + r.dp; S.xp = (S.xp || 0) + r.dp; r.lvUp = lvOf(S.xp) > lv0 ? lvOf(S.xp) : 0;
+  tripScore(v,r); const lv0 = lvOf(S.xp || 0); S.dp = (S.dp || 0) + r.dp; S.xp = (S.xp || 0) + r.dp; r.lvUp = lvOf(S.xp) > lv0 ? lvOf(S.xp) : 0;
   S.tis = v.tis.slice(); S.logs.push(r); S.totalMin += r.min; S.maxD = Math.max(S.maxD || 0, r.maxD);
   if (S.course && S.course === (v.course && v.course.id)) S.course = null;
   r.lics = AUTO_LIC.filter(l => !S.cert[l.id] && l.ok(S)).map(l => { S.cert[l.id] = 1; return l.id; });
@@ -341,7 +341,7 @@ function endDive(kind) {
 // ── 상황 문제: 다이빙 중 맞는 순간에 오픈워터 지식 문제를 냄
 const DANGER = ['scorpion', 'lion', 'moray', 'shark', 'whitetip', 'jelly', 'barracuda'];
 function knowTick(v, dt) {
-  if (S.qOff || v.q || v.done || v.qN >= 3) return; v.qCd -= dt; if (v.qCd > 0) return;
+  if (v.q || v.done || v.qN >= 3) return; v.qCd -= dt; if (v.qCd > 0) return;
   const b = v.bud, st = v.st, W = k => !v.qw[k];
   let k = null;
   if (v.t < 6 * TS && v.y < 1.2) k = st.cur > .1 && W('cur') ? 'cur' : (Math.random() < .5 ? 'pre' : 'surf');
@@ -366,3 +366,4 @@ function knowTick(v, dt) {
   v.qN++; v.q = q; v.keys = {}; v.tgt = null; askKnow(q, ok => { v.qRes.push({ id: q.id, ok }); v.q = null; v.qCd = 25; });
 }
 function pickKnow(w) { const L = KNOW.filter(q => q.w === w); if (!L.length) return null; const n = L.filter(q => !(S.qz || {})[q.id]); return pick(n.length ? n : L); }
+

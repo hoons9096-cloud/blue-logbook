@@ -102,13 +102,16 @@ function diveDraw(c) {
   });
   // 버디
   const b = v.bud, bi = buddyImg();
+  seascape(c,v); drawFriend(c,v);
   drawDiverImg(c, bi, b.x * PXM, b.y * PXM, b.an);
   if (b.sig) drawSignal(c, b, v);
   // 나
   drawDiverImg(c, IMG.bg_diver, v.x * PXM, v.y * PXM, v.an);
   if (v.hooked) { c.strokeStyle = 'rgba(240,240,220,.8)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(v.x * PXM - v.dir * 10, v.y * PXM + 6); c.lineTo(v.x * PXM - v.dir * 10 + 30, solidAt(st, v.x) * PXM); c.stroke(); }
   // 뷰파인더
-  { const fx = (v.x + v.dir * 2.1) * PXM, fy = (v.y + .1) * PXM, fw = 3.4 * PXM, fh = 2.3 * PXM, L = 12; c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.5; c.beginPath(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy]) => { const cx = fx + sx * fw / 2, cy = fy + sy * fh / 2; c.moveTo(cx - sx * L, cy); c.lineTo(cx, cy); c.lineTo(cx, cy - sy * L); }); c.stroke(); }
+  { const [reach,width]=optic(v),fx=(v.x+v.dir*reach)*PXM,fy=(v.y+.1)*PXM,fw=width*PXM,fh=fw*2.3/3.4, L = 12; const framed=f=>Math.abs(f.x*PXM-fx)<fw/2&&Math.abs(f.y*PXM-fy)<fh/2;
+  const focus=v.fish.some(f=>framed(f)&&(!f.sp.camo||Math.hypot(f.x-v.x,f.y-v.y)<(v.it.lamp?4.5:2.6)))||v.schools.some(s=>s.mem.filter(framed).length>=4);
+  c.strokeStyle=focus?'#73ffca':'rgba(255,255,255,.62)'; c.lineWidth = 1.5; c.beginPath(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy]) => { const cx = fx + sx * fw / 2, cy = fy + sy * fh / 2; c.moveTo(cx - sx * L, cy); c.lineTo(cx, cy); c.lineTo(cx, cy - sy * L); }); c.stroke(); }
   // 입자
   v.parts.forEach(p => { const px = p.x * PXM, py = p.y * PXM; if (px < x0 || px > x1) return; if (p.k === 'bub') { c.strokeStyle = 'rgba(235,250,255,.65)'; c.lineWidth = .9; c.beginPath(); c.arc(px, py, p.s, 0, TAU); c.stroke(); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(px - p.s * .4, py - p.s * .5, 1, 1); } else { c.fillStyle = `rgba(170,150,120,${clamp(p.life / (TS * 10), 0, .22)})`; c.beginPath(); c.arc(px, py, 2 + (1 - p.life / (TS * 16)) * 7, 0, TAU); c.fill(); } });
   // 바다 눈
@@ -211,3 +214,4 @@ function drawWreck(c, w, v) {
   c.strokeStyle = 'rgba(70,55,45,.9)'; c.lineWidth = 3; c.beginPath(); c.moveTo(X0 + 160, T); c.lineTo(X1 - 40, T); for (let x = X0 + 170; x < X1 - 40; x += 26) { c.moveTo(x, T); c.lineTo(x, T - 18); } c.moveTo(X0 + 160, T - 18); c.lineTo(X1 - 40, T - 18); c.stroke();
   c.lineWidth = 7; c.beginPath(); c.moveTo(X0 + 300, T); c.lineTo(X0 + 330, T - 160); c.moveTo(X0 + 320, T - 110); c.lineTo(X0 + 380, T - 100); c.stroke();
 }
+
