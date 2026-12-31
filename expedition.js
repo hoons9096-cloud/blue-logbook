@@ -22,7 +22,7 @@ function atlas(){
 function setupExpedition(){
  $('bGallery').onclick=gallery;
  $('bCrew').onclick=crewPanel;
- $('lens9').onclick=()=>{if(V){V.lens=(V.lens+1)%3;$('lens9').textContent=['표준','광각','접사'][V.lens]}};
+ $('lens9').onclick=()=>{if(V){if(V.ocean)V.ocean.follow=null;V.lens=(V.lens+1)%3;$('lens9').textContent=['표준','광각','접사'][V.lens]}};
  $('signal9').onclick=()=>{if(V){V.signal=(V.signal||0)+1;msg('친구에게 OK 전송')}};
  addEventListener('blur',()=>{if(V){V.keys={};V.tgt=null}});
 }

@@ -186,7 +186,7 @@ const Ocean=(()=>{
  }
  function draw(c,v){
   const o=v.ocean,t=v.t/TS,W=VW,H=VH,X=W/2,Y=H/2;
-  const F=min(W,H)*[.88,.64,1.48][v.lens],a=cos(o.yaw),b=sin(o.yaw),u=cos(o.pitch),l=sin(o.pitch);
+  const zoom=Encounters.track(v),F=min(W,H)*(zoom||[.88,.64,1.48][v.lens]),a=cos(o.yaw),b=sin(o.yaw),u=cos(o.pitch),l=sin(o.pitch);
   o.eye=max(.45,v.y)+sin(t*1.8)*.038;
   function project(x,y,z){
    const dx=x-v.x,dy=y-o.eye,dz=z-o.z,f=dx*a+dz*b,d=f*u+dy*l;
@@ -219,7 +219,7 @@ const Ocean=(()=>{
   }
   for(const f of v.fish){
    if(f.kind==='pass'&&!f.on)continue;
-   const z=f.z+.38*sin(f.ph*.7);
+   const z=Encounters.depth(f);
    add(f.x,min(f.y,ground(v.st,f.x,z)-.25),z,dsz(f.sp),f.id,f,'fish');
   }
   for(const s of v.schools)for(const m of s.mem){
@@ -232,6 +232,7 @@ const Ocean=(()=>{
   const friend=crew.remote;
   if(friend?.site===v.st.id)add(friend.x,friend.y,friend.z||0,1.85,'',friend,'friend');
   actors.sort((p,q)=>q.d-p.d);
+  v.hits11=actors.filter(p=>p.type==='fish'&&Marine.ids.includes(p.id)).reverse().map(p=>({x:p.x,y:p.y,size:p.size,f:p.obj}));
   reef(c,v,o,F,sea,vis,project,actors);
   const frame=min(W*.76,H*.9),fh=frame*.675;
   let target=null;
@@ -302,7 +303,7 @@ const Ocean=(()=>{
   const partner=friend?.site===v.st.id?friend:v.bud;
   const dx=partner.x-v.x,dz=partner===v.bud?-1.35:(partner.z||0)-o.z;
   const rel=Math.atan2(dz*a-dx*b,dx*a+dz*b);
-  const nav=$('nav10');nav.textContent=(a>.86?'전방':b>.5?'← 왼쪽으로':b<-.5?'오른쪽으로 →':'뒤쪽')+'　'+Math.round(v.x)+' m · '+(partner===v.bud?'버디':'친구')+(abs(rel)<.5?' ↑':abs(rel)>2.66?' ↓':rel>0?' ↗':' ↖');
+  const nav=$('nav10');nav.textContent=o.follow?o.follow.sp.n+' · 관찰 해제':(a>.86?'전방':b>.5?'← 왼쪽으로':b<-.5?'오른쪽으로 →':'뒤쪽')+'　'+Math.round(v.x)+' m · '+(partner===v.bud?'버디':'친구')+(abs(rel)<.5?' ↑':abs(rel)>2.66?' ↓':rel>0?' ↗':' ↖');
  }
  function init(v){
   $('diveUI').classList.toggle('first10',!!S.first10);
@@ -314,10 +315,10 @@ const Ocean=(()=>{
   v.fish.forEach((f,i)=>f.z??=(hash(i+132)-.5)*7);
   reset();
  }
- function flip(v){
+ function flip(v,temporary=false){
   if(!v||v.done||v.q||v.snap||v.ocean?.capture)return;
   clearTimeout(v.tutorial10);reset();v.keys={};v.tgt=null;v.mixed10=true;
-  S.view102=S.first10=!v.ocean;
+  S.first10=!v.ocean;if(!temporary)S.view102=S.first10;
   if(!S.first10){
    const p=1+v.y/10;
    const lift=v.suit.b/1.5+v.tank.lift*.75-v.suit.b/p-v.tank.lift*(200-v.bar)/200;
@@ -328,6 +329,7 @@ const Ocean=(()=>{
    v.cam.y=max(-VH/DK*.35,v.y*PXM-VH/DK*.45);
   }
   init(v);
+  if(temporary)S.first10=!!S.view102;
   if(v.ocean){
    // Keep a nearby subject in view when entering first person from the side.
    const front=v.fish.filter(f=>(f.kind!=='pass'||f.on)&&(f.x-v.x)*v.dir>.4&&abs(f.y-v.y)<2.3&&abs(f.x-v.x)<4.5);
@@ -365,9 +367,10 @@ const Ocean=(()=>{
   stick.onlostpointercapture=()=>{if(V?.ocean){V.ocean.side=V.ocean.forward=0;V.ocean.joy=null}$('knob10').style.transform='none'};
   cv.addEventListener('pointerdown',e=>{const o=V?.ocean;if(!o)return;o.look=e.pointerId;o.lx=e.clientX;o.ly=e.clientY;cv.setPointerCapture(e.pointerId)});
   cv.addEventListener('pointermove',e=>{const o=V?.ocean;if(!o||o.look!==e.pointerId)return;
+   if(hypot(e.clientX-o.lx,e.clientY-o.ly)>0)o.follow=null;
    o.yaw+=(e.clientX-o.lx)*.006;o.pitch=clamp(o.pitch+(e.clientY-o.ly)*.004,-1.13,1.27);o.lx=e.clientX;o.ly=e.clientY});
   cv.addEventListener('lostpointercapture',()=>{if(V?.ocean)V.ocean.look=null});
-  $('nav10').onclick=()=>{if(V?.ocean){V.ocean.yaw=Math.atan2(-V.ocean.z,7);V.ocean.pitch=.27}};
+  $('nav10').onclick=()=>{if(V?.ocean){if(V.ocean.follow){V.ocean.follow=null;return}V.ocean.yaw=Math.atan2(-V.ocean.z,7);V.ocean.pitch=.27}};
   addEventListener('blur',reset);addEventListener('resize',reset);
  }
  return {draw,init,flip,steer,bind,ground};

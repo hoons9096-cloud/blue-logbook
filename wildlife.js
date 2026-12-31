@@ -209,7 +209,7 @@ function makeWildlife(){
     const speed=Math.hypot(obj.vx||0,obj.vy||0);
     const freq=[SPC[id].m>1?2.2:5.4,1.55,2.15,2.45,1.4,1.6,1.82,1.34,1.97][m.mode];
     obj.wave10=(obj.wave10??seed)+dt*freq*(obj.rest?.18:1+speed*1.4);
-    const goal=obj.a!=null?Math.atan2(Math.cos(obj.a)*.83,-Math.sin(obj.a)*1.6):
+    const goal=obj.entry?Math.atan2(obj.vz,obj.vx):obj.a!=null?Math.atan2(Math.cos(obj.a)*.83,-Math.sin(obj.a)*1.6):
       m.mode>=3&&m.mode<6?1.3+Math.sin(seed)*.6:Math.atan2(.11*Math.cos(obj.ph*.7),obj.vx||obj.dir*.15);
     let yaw=obj.yaw10??goal;
     yaw+=Math.atan2(Math.sin(goal-yaw),Math.cos(goal-yaw))*(1-Math.exp(-dt*4.6));

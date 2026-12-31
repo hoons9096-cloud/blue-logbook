@@ -90,8 +90,9 @@ function diveDraw(c) {
   v.finds.forEach(f => { if (f.got) return; const px = f.x * PXM, py = f.y * PXM; if (px < x0 || px > x1) return; const d = Math.hypot(f.x - v.x, f.y - v.y), near = clamp(1 - d / (v.it.lamp ? 14 : 8), 0, 1); if (near <= 0) return; const tw = (.5 + .5 * Math.sin(v.t * .9 + f.x)) * near; c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(px, py, 0, px, py, 26); g.addColorStop(0, `rgba(255,240,190,${.55 * tw})`); g.addColorStop(1, 'rgba(255,240,190,0)'); c.fillStyle = g; c.beginPath(); c.arc(px, py, 26, 0, TAU); c.fill(); c.strokeStyle = `rgba(255,250,220,${tw})`; c.lineWidth = 1.5; c.beginPath(); c.moveTo(px - 10 * tw, py); c.lineTo(px + 10 * tw, py); c.moveTo(px, py - 10 * tw); c.lineTo(px, py + 10 * tw); c.stroke(); c.restore(); c.fillStyle = 'rgba(40,35,30,.85)'; c.beginPath(); c.ellipse(px, py + 4, 9, 4, 0, 0, TAU); c.fill(); });
   // 생물 (멀수록 먼저)
   v.schools.forEach(s => { s.mem.forEach(m => { if (m.x * PXM < x0 || m.x * PXM > x1) return; const sz = dsz(s.sp) * PXM * (1 + m.z * .12); drawSp(c, s.id, m.x * PXM, m.y * PXM, sz, m.dir, v.t * .1 + m.ph, .55 + (m.z + 1) * .22); }); });
+  const in3D=Encounters.side(c,v);
   v.fish.slice().sort((a, b) => SPC[b.id].m - SPC[a.id].m).forEach(f => {
-    if (f.kind === 'pass' && !f.on) return;
+    if (in3D?.has(f)||(f.kind === 'pass' && !f.on)) return;
     const s = dsz(f.sp) * PXM, px = f.x * PXM, py = f.y * PXM; if (px + s < x0 || px - s > x1) return;
     let al = 1; const d = Math.hypot(f.x - v.x, f.y - v.y);
     if (f.sp.camo) al = clamp(.18 + (1 - (d * (v.it.lamp ? .55 : 1) - 1) / 3) * f.sp.camo + (1 - f.sp.camo), .18, 1);

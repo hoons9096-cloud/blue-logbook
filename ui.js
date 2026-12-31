@@ -64,7 +64,7 @@ function openSites() {
     const lock = st.cert === 'aow' && !S.cert.aow && S.course !== 'aow';
     const maxd = st.pr.reduce((a, p) => Math.max(a, p[1]), 0), mind = st.pr.reduce((a, p) => Math.min(a, p[1]), 99);
     const cnt = S.logs.filter(l => l.site === st.id).length, fd = ((S.finds || {})[st.id] || []).length, sps = [...new Set(st.sp.map(x => x[0]))], sn = sps.filter(id => S.spc[id]).length;
-    h += `<button class="site ${lock ? 'lock' : ''}" data-s="${st.id}" style="background-image:linear-gradient(90deg,rgba(4,20,40,.92) 35%,rgba(4,20,40,.35)),url(img/bg/${st.bg}.webp)"><div class="sn">${SITES.indexOf(st)+1} · ${esc(st.n)}</div><div class="sm">${mind}–${Math.round(maxd)}m · 수온 ${st.temp}° · 시야 ${st.vis}m · 해류 ${st.cur > .25 ? '강' : st.cur > .07 ? '중' : '약'}${cnt ? ` · ${cnt}회` : ''}</div><div class="sd">${esc(st.d)}</div><div class="sc">생물 ${sn}/${sps.length} · 숨은 물건 ${fd}/3</div>${lock ? '<div class="tag">어드밴스드 자격 필요</div>' : ''}</button>`;
+    h += `<button class="site ${lock ? 'lock' : ''}" data-s="${st.id}" style="background-image:linear-gradient(90deg,rgba(4,20,40,.92) 35%,rgba(4,20,40,.35)),url(img/bg/${st.bg}.webp)"><div class="sn">${SITES.indexOf(st)+1} · ${esc(st.n)}</div><div class="sm">${mind}–${Math.round(maxd)}m · 수온 ${st.temp}° · 시야 ${st.vis}m · 해류 ${st.cur > .25 ? '강' : st.cur > .07 ? '중' : '약'}${cnt ? ` · ${cnt}회` : ''}</div><div class="sd">${esc(st.d)}</div>${Encounters.featured[st.id]?'<div style="color:#83ffdf;font-size:12px;margin-top:6px">입수 지점 · '+SPC[Encounters.featured[st.id]].n+' 터치 관찰</div>':''}<div class="sc">생물 ${sn}/${sps.length} · 숨은 물건 ${fd}/3</div>${lock ? '<div class="tag">어드밴스드 자격 필요</div>' : ''}</button>`;
   });
   h += '</div>';
   sheet('다이빙 포인트', '어디로 갈까요?', atlas()+h);
@@ -361,7 +361,7 @@ function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); VW = innerW
 function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (MODE === 'dive' && V) { if (!V.q&&!V.exitDialog) diveUpdate(dt); if (V) V.ocean?Ocean.draw(ctx,V):diveDraw(ctx); } else homeDraw(ctx, dt); }
 function boot() {
   cv = $('c'); ctx = cv.getContext('2d'); load(); resize(); addEventListener('resize', resize);
-  setupExpedition();Ocean.bind();
+  setupExpedition();Ocean.bind();Encounters.bind();
   S.first10=S.view102===true;
   $('flip10').onclick=()=>Ocean.flip(V);homeRender();
   $('bSites').onclick = () => { audio(); openSites(); }; $('bLog').onclick = openLogbook; $('bDex').onclick = openDex; $('bCrs').onclick = openCourses; $('bShop').onclick = openShop; $('bBdg').onclick = openBadges; $('bRank').onclick = openRank;

@@ -53,7 +53,7 @@ function startDive(site, opt) {
   V.qw = {}; V.qN = 0; V.qCd = 1.5; V.q = null; V.qRes = []; V.it = S.items || {}; V.mis = opt.mis || []; V.found = []; V.hookPh = false;
   const got = (S.finds && S.finds[site.id]) || [];
   V.finds = (FINDS[site.id] || []).map((f, i) => ({ i, x: f[0], n: f[1], d: f[2], y: solidAt(site, f[0]) - .25, got: got.includes(i) }));
-  initTrip(V); spawnLife(V.st); Ocean.init(V);
+  initTrip(V); spawnLife(V.st); Encounters.prepare(V); Ocean.init(V);
 
   MODE = 'dive'; showDiveUI(true);
   msg(`${site.n} · 수온 ${site.temp}°C · 시야 ${V.st.vis.toFixed(1)}m`, 3);
@@ -249,6 +249,7 @@ function updateLife(dt, dtr) {
     const shy = sp.shy * (fast ? 1.6 : dspd < .12 ? .6 : 1);
     f.ph += dtr * .5;
     if (!v.ocean && d < 6) { const k = sp.camo ? clamp(1 - (d - 1) / 2.5, 0, 1) : 1; if (k > .5 && !v.seen[f.id]) { v.seen[f.id] = 1; if (!S.spc[f.id]) msg(`처음 보는 생물: ${sp.n}`, 2.2); } }
+    if(f.entry){Encounters.circuit(f,v,dtr);return}
     if (f.kind === 'bottom') { if (f.id === 'nudi') f.x += Math.sin(f.ph * .05) * .0006 * dtr; if (d < shy && sp.shy > .4) { f.hide = Math.min(1, (f.hide || 0) + dtr * .3); } else f.hide = Math.max(0, (f.hide || 0) - dtr * .05); return; }
     if (f.kind === 'station') { f.a += dtr * .05; const cx = st.station, cy = floorAt(st, cx) - 4.5; let tx = cx + Math.cos(f.a) * 6, ty = cy + Math.sin(f.a * 2) * 1.5; if (d < shy) { tx += dx / d * 3; ty -= 2; } f.vx = (tx - f.x) * .08; f.vy = (ty - f.y) * .08; f.dir = Math.sin(f.a) < 0 ? 1 : -1; }
     else if (f.kind === 'pass') { if (!f.on) { if (v.t > f.when) { f.on = 1; f.x = v.x - 30; f.y = clamp(v.y + rnd(-1, 2), 4, 12); msg('저 멀리 거대한 그림자가… 고래상어예요!', 3); beep(0); } return; } f.vx = .45; f.vy = Math.sin(f.ph * .1) * .03; f.dir = 1; if (f.x > st.L + 30) { f.on = 0; f.when = 1e9; } }
