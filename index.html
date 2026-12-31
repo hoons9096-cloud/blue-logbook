@@ -176,15 +176,20 @@ select{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radius:12
 .first10 #stick10{width:104px;height:104px;bottom:16px}
 }
 @media(max-height:690px) and (orientation:portrait){.first10 #nav10{top:130px}.first10 #dmsg{top:174px}}
+#flip10{pointer-events:auto;background:#083c4cef;color:#a1ffe4;border:1px solid #83f8e799;border-radius:14px;padding:0 12px;font-size:13px;font-weight:700;min-height:44px}
+.switchrow{display:flex;gap:7px;align-items:center}
+#abortBtn{max-width:76px}
+#viewNote{min-height:38px;line-height:1.45}
+@media(max-width:364px){#comp{transform:scale(.79);transform-origin:top left}#misP{max-width:44vw}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="home">
-  <h1><small>BLUE LOGBOOK　/　V10</small>블루 로그북<em>열두 곳의 바다를 내 시선으로 탐험하세요.</em></h1>
+  <h1><small>BLUE LOGBOOK　/　V10.2</small>블루 로그북<em>열두 곳의 바다를 내 시선으로 탐험하세요.</em></h1>
   <div id="card"></div>
   <div id="courseTip"></div>
-  <div class="views10"><button id="three10">3D 탐험</button><button id="two10">2D 클래식</button></div>
+
   <button class="btn g" id="bSites">다이빙 가기</button>
   <div class="grid4"><button class="btn" id="bLog">로그북</button><button class="btn" id="bDex">생물 도감</button><button class="btn" id="bCrs">라이선스</button><button class="btn" id="bShop">장비 가게</button><button class="btn" id="bBdg">배지·레벨</button><button class="btn" id="bRank">랭킹</button><button class="btn" id="bGallery">사진전</button><button class="btn" id="bCrew">버디 연결</button></div>
 </div>
@@ -198,7 +203,7 @@ select{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radius:12
     <div class="r" style="font-size:11px;color:var(--sub)"><span>최대 <b id="cMax" style="color:#fff">0</b>m</span><span id="cO2">AIR</span><span id="cTemp"></span></div>
     <div class="n2b"><div id="cN2"></div></div>
   </div>
-  <div id="topR"><button id="abortBtn">다이빙 끝내기</button><div id="misP"></div></div>
+  <div id="topR"><div class="switchrow"><button id="flip10">3D 보기</button><button id="abortBtn">끝내기</button></div><div id="misP"></div></div>
   <div id="dmsg"></div>
   <div id="stick10" aria-label="이동 조이스틱"><span id="knob10"></span></div>
   <button id="nav10" title="시선 초기화">전방</button>
@@ -211,11 +216,12 @@ select{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radius:12
 <div id="modal"><div id="mB"></div></div>
 <script src="data.js"></script>
 <script src="know.js"></script>
-<script src="game.js?v=10.1"></script>
-<script src="draw.js?v=10.1"></script>
-<script src="expedition.js?v=10.1"></script>
-<script src="ocean.js?v=10.1"></script>
-<script src="ui.js?v=10.1"></script>
+<script src="game.js?v=10.2"></script>
+<script src="draw.js?v=10.2"></script>
+<script src="expedition.js?v=10.2"></script>
+<script src="wildlife.js?v=10.2"></script>
+<script src="ocean.js?v=10.2"></script>
+<script src="ui.js?v=10.2"></script>
 </body>
 </html>
 

@@ -82,7 +82,7 @@ function brief(st) {
     const suit = SUITS[g.suit], coldP = Math.round(Math.max(0, suit.warm - st.temp) * 3.5);
     const fN2 = g.gas === 'ean32' ? .68 : .79, t = S.tis.slice(), maxd = st.pr.reduce((a, p) => Math.max(a, p[1]), 0);
     const nd18 = ndlMin(t, 1 + Math.min(18, maxd) / 10, fN2), nd30 = ndlMin(t, 1 + Math.min(30, maxd) / 10, fN2);
-    let h = `<div class="bimg" style="background-image:url(img/bg/${st.bg}.webp)"><div>${esc(st.n)}</div></div><p>${esc(st.d)}</p>${S.first10?'<p class="note">3D 탐험 · 왼쪽 스틱으로 이동하고 화면을 밀어 둘러보세요. 상승·하강 버튼을 놓으면 수심을 유지해요. 전방 표시를 누르면 시선이 돌아와요.</p>':''}${expeditionOptions()}
+    let h = `<div class="bimg" style="background-image:url(img/bg/${st.bg}.webp)"><div>${esc(st.n)}</div></div><p>${esc(st.d)}</p>${expeditionOptions()}
     <div class="stat"><span>수온 <b>${st.temp}°C</b></span><span>시야 <b>${st.vis}m</b></span><span>해류 <b>${st.cur > .25 ? '강함' : st.cur > .07 ? '보통' : '약함'}</b></span><span>최대 <b>${Math.round(maxd)}m</b></span></div>
     <div class="sec">잠수복</div><div class="chips">${Object.keys(SUITS).map(k => `<button class="chip ${g.suit === k ? 'on' : ''}" data-suit="${k}" ${suitOk(k) ? '' : 'disabled'}>${SUITS[k].n}</button>`).join('')}</div>
     <p class="note">${coldP ? `물이 차가워요. 이 옷이면 공기를 약 ${coldP}% 더 써요.` : '이 수온에 알맞아요.'} 웨이트는 옷에 맞춰 자동으로 달아요.</p>
@@ -91,12 +91,19 @@ function brief(st) {
     ${crs ? `<div class="crs"><b>${esc(crs.n)}</b><br>${esc(crs.goal)}<br><small>과정 중에는 최대 ${crs.lim || certLim()}m까지 내려갈 수 있어요.</small></div>` : ''}
     <div class="sec">이번 다이빙 미션</div><ul class="notes">${mis.map(m => `<li class="ok">${esc(m.t)} <b style="float:right;color:#ffe08a">+${m.dp} DP</b></li>`).join('')}</ul>
     <div class="sec">브리핑</div><ul class="tips"><li>내 자격 최대 수심은 <b>${crs && crs.lim ? crs.lim : certLim()}m</b>. 버디와 9m 이내로 붙어 다녀요.</li><li>공기 <b>70bar</b>에 돌아가기 시작하고, <b>50bar</b> 이상 남기고 올라와요.</li><li>10m보다 깊이 갔다면 5m에서 <b>3분 안전 정지</b>. 상승은 분당 9m보다 천천히.</li><li>산호와 생물은 만지지 않아요. 바닥에 닿지 않게 부력을 맞춰요.</li>${st.hook ? '<li>벽 끝 해류가 세요. 벽 끝 바닥 가까이에서 <b>리프 훅</b>을 걸면 상어를 편하게 볼 수 있어요.</li>' : ''}</ul>
-    <button class="btn g full" id="goB">입수하기</button>`;
+    <div class="sec">시점 선택</div><div class="views10"><button id="two10">2D 클래식</button><button id="three10">3D 탐험</button></div>
+    <p id="viewNote" class="note"></p><button class="btn g full" id="goB">입수하기</button>`;
     modal(h); bindOptions();
+    function choose(on){
+      S.first10=on;
+      $('three10').setAttribute('aria-pressed',String(on));$('two10').setAttribute('aria-pressed',String(!on));
+      $('viewNote').textContent=on?'왼쪽 스틱으로 이동하고 화면을 밀어 둘러보세요. 상승·하강 버튼을 놓으면 수심을 유지해요.':'화면을 눌러 이동하고 배기·급기로 수심을 조절하세요. 물속에서도 3D로 바꿀 수 있어요.';
+    }
+    choose(!!S.first10);$('three10').onclick=()=>choose(true);$('two10').onclick=()=>choose(false);
     $('mB').querySelectorAll('[data-suit]').forEach(b => b.onclick = () => { g.suit = b.dataset.suit; render(); });
     $('mB').querySelectorAll('[data-tank]').forEach(b => b.onclick = () => { g.tank = b.dataset.tank; render(); });
     $('mB').querySelectorAll('[data-gas]').forEach(b => b.onclick = () => { g.gas = b.dataset.gas; render(); });
-    $('goB').onclick = () => { audio(); persist(); closeModal(); startDive(st, { suit: g.suit, tank: g.tank, gas: g.gas, course: crs, mis }); };
+    $('goB').onclick = () => { audio(); S.view102=!!S.first10; persist(); closeModal(); startDive(st, { suit: g.suit, tank: g.tank, gas: g.gas, course: crs, mis }); };
   };
   render();
 }
@@ -309,7 +316,7 @@ function cupBox() {
 async function openRank() { rankRender(); await rankInit(); if ($('shT').textContent === '랭킹') rankRender(); }
 function openLogbook() {
   if (!S.logs.length) { sheet('로그북', '', '<p class="note">아직 기록이 없어요. 첫 다이빙을 떠나 보세요.</p>'); return; }
-  let h = '<div class="list">' + S.logs.slice().reverse().map(r => `<div class="lg"><div class="lgh"><b>#${r.no} ${esc(r.siteN)}${r.first10?' · 3D':''}${r.mode9!=null?'<br><small>'+modes[r.mode9]+' · '+skies[r.sky9]+(r.duo?' · 버디 ✓':'')+'</small>':''}</b><span class="gr g${r.grade}">${r.grade}</span></div><div class="lgs">${r.maxD}m · ${r.min}분 · ${r.bar0}→${r.bar1}bar · ${r.gas} · ${r.temp}°C</div><div class="lgs">${r.seen.slice(0, 8).map(id => esc(SPC[id].n)).join(', ')}${r.seen.length > 8 ? ' 외' : ''}</div>${r.viol.length ? `<div class="lgv">${r.viol.map(esc).join(' · ')}</div>` : ''}<button class="btn s ghost" data-card="${r.no}">로그 카드</button></div>`).join('') + '</div>';
+  let h = '<div class="list">' + S.logs.slice().reverse().map(r => `<div class="lg"><div class="lgh"><b>#${r.no} ${esc(r.siteN)}${r.mixed10?' · 2D + 3D':r.first10?' · 3D':''}${r.mode9!=null?'<br><small>'+modes[r.mode9]+' · '+skies[r.sky9]+(r.duo?' · 버디 ✓':'')+'</small>':''}</b><span class="gr g${r.grade}">${r.grade}</span></div><div class="lgs">${r.maxD}m · ${r.min}분 · ${r.bar0}→${r.bar1}bar · ${r.gas} · ${r.temp}°C</div><div class="lgs">${r.seen.slice(0, 8).map(id => esc(SPC[id].n)).join(', ')}${r.seen.length > 8 ? ' 외' : ''}</div>${r.viol.length ? `<div class="lgv">${r.viol.map(esc).join(' · ')}</div>` : ''}<button class="btn s ghost" data-card="${r.no}">로그 카드</button></div>`).join('') + '</div>';
   sheet('로그북', `${S.logs.length}회 · 총 ${S.totalMin}분`, h);
   $('shB').querySelectorAll('[data-card]').forEach(b => b.onclick = () => logCard(S.logs[+b.dataset.card - 1]));
 }
@@ -354,8 +361,8 @@ function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.05, (t - la
 function boot() {
   cv = $('c'); ctx = cv.getContext('2d'); load(); resize(); addEventListener('resize', resize);
   setupExpedition();Ocean.bind();
-  const view10=on=>{S.first10=on;if(!imgLeft)$('bSites').textContent=on?'3D 다이빙 가기':'2D 다이빙 가기';$('three10').setAttribute('aria-pressed',String(on));$('two10').setAttribute('aria-pressed',String(!on))};
-  view10(S.first10!==false);$('three10').onclick=()=>view10(true);$('two10').onclick=()=>view10(false);homeRender();
+  S.first10=S.view102===true;
+  $('flip10').onclick=()=>Ocean.flip(V);homeRender();
   $('bSites').onclick = () => { audio(); openSites(); }; $('bLog').onclick = openLogbook; $('bDex').onclick = openDex; $('bCrs').onclick = openCourses; $('bShop').onclick = openShop; $('bBdg').onclick = openBadges; $('bRank').onclick = openRank;
   $('shX').onclick = closeSheet; $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
   const dpos = e => ({ x: e.clientX, y: e.clientY });
@@ -368,14 +375,14 @@ function boot() {
   $('okBtn').onclick = buddyOk;
   $('hookBtn').onclick = () => { if (V) { V.hooked = !V.hooked; if (V.hooked) msg('리프 훅을 걸었어요. 해류 속에서 편하게 구경해요'); } };
   $('exitBtn').onclick = () => { if (V) endDive('ok'); };
-  $('abortBtn').onclick = () => { const b = $('abortBtn'); if (!b.dataset.k) { b.dataset.k = 1; b.textContent = '정말 끝낼까요?'; setTimeout(() => { delete b.dataset.k; b.textContent = '다이빙 끝내기'; }, 2500); return; } delete b.dataset.k; b.textContent = '다이빙 끝내기'; if (V) { if (V.y > 1) msg('수면까지 천천히 올라가야 끝낼 수 있어요. 출수 버튼은 수면에서 나와요', 3); else endDive('ok'); } };
+  $('abortBtn').onclick = () => { const b = $('abortBtn'); if (!b.dataset.k) { b.dataset.k = 1; b.textContent = '정말 끝낼까요?'; setTimeout(() => { delete b.dataset.k; b.textContent = '끝내기'; }, 2500); return; } delete b.dataset.k; b.textContent = '끝내기'; if (V) { if (V.y > 1) msg('수면까지 천천히 올라가야 끝낼 수 있어요. 출수 버튼은 수면에서 나와요', 3); else endDive('ok'); } };
   const km = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyQ: 'inf', KeyE: 'def', KeyF: 'dpv' };
   addEventListener('keydown', e => { if (MODE === 'dive' && V) { if (km[e.code]) { V.keys[km[e.code]] = true; e.preventDefault(); } if (e.code === 'Space') { shoot(); e.preventDefault(); } if (e.code === 'KeyO') buddyOk(); } else if (e.code === 'Escape') { closeSheet(); closeModal(); } });
   addEventListener('keyup', e => { if (V && km[e.code]) V.keys[km[e.code]] = false; });
   addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
   setTimeout(rankInit, 1500);
   requestAnimationFrame(t => { last = t; loop(t); });
-  const wait = () => { const p = 1 - imgLeft / imgTotal; $('bSites').textContent = p < 1 ? `그림 불러오는 중 ${Math.round(p * 100)}%` : ''+(S.first10?'3D 다이빙 가기':'2D 다이빙 가기'); $('bSites').disabled = p < 1; if (p < 1) setTimeout(wait, 150); };
+  const wait = () => { const p = 1 - imgLeft / imgTotal; $('bSites').textContent = p < 1 ? `그림 불러오는 중 ${Math.round(p * 100)}%` : '다이빙 가기'; $('bSites').disabled = p < 1; if (p < 1) setTimeout(wait, 150); };
   wait();
 }
 boot();

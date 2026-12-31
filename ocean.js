@@ -149,10 +149,14 @@ const Ocean=(()=>{
    }
    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);count=data.length/6;
  }
- function reef(c,v,o,F,sea,vis,project){
+ function reef(c,v,o,F,sea,vis,project,actors){
    if(openGL()){
     const w=Math.round(VW*min(DPR,1.45)),h=Math.round(VH*min(DPR,1.45));
     if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h;gl.viewport(0,0,w,h)}
+    gl.useProgram(prog);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+    for(const k of ['pos','col']){
+     const i=gl.getAttribLocation(prog,k);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,k==='pos'?0:12);
+    }
     const cx=floor(v.x/16)*16+8,key=v.st.id+':'+cx;
     if(key!==cache){terrain(v,cx);cache=key}
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -161,7 +165,7 @@ const Ocean=(()=>{
     gl.uniform2f(uniforms.lens,2*F/VW,2*F/VH);
     gl.uniform3f(uniforms.sea,...sea.map(x=>x/255));
     gl.uniform4f(uniforms.env,v.t/TS,vis,v.sky===2?1:0,v.it.beam?1.45:1);
-    gl.drawArrays(gl.TRIANGLES,0,count);c.drawImage(surface,0,0,VW,VH);return;
+    gl.drawArrays(gl.TRIANGLES,0,count);Wildlife.draw(gl,actors,v,o,F,sea,vis);c.drawImage(surface,0,0,VW,VH);return;
    }
    // Software perspective grid for devices without WebGL.
    const tiles=[];
@@ -199,7 +203,7 @@ const Ocean=(()=>{
   const glow=c.createRadialGradient(sun,0,0,sun,0,H*.63);
   glow.addColorStop(0,night?'#499ab55c':'#cafffbd0');glow.addColorStop(1,'#38d6e000');
   c.fillStyle=glow;c.fillRect(0,0,W,H);
-  reef(c,v,o,F,sea,vis,project);
+
   const actors=[];
   function add(x,y,z,len,id,obj,type){
    const p=project(x,y,z);if(!p||p.d>vis*1.25)return;
@@ -211,7 +215,7 @@ const Ocean=(()=>{
     if(obj.sp?.camo&&dist>(v.it.lamp?4.5:2.6))return;
     for(let k=.2;k<1;k+=.2)if(lerp(o.eye,y,k)>ground(v.st,lerp(v.x,x,k),lerp(o.z,z,k)))return;
    }
-   actors.push({...p,id,obj,type,size,dist});
+   actors.push({...p,id,obj,type,size,dist,wx:x,wy:y,wz:z,len});
   }
   for(const f of v.fish){
    if(f.kind==='pass'&&!f.on)continue;
@@ -228,13 +232,14 @@ const Ocean=(()=>{
   const friend=crew.remote;
   if(friend?.site===v.st.id)add(friend.x,friend.y,friend.z||0,1.85,'',friend,'friend');
   actors.sort((p,q)=>q.d-p.d);
+  reef(c,v,o,F,sea,vis,project,actors);
   const frame=min(W*.76,H*.9),fh=frame*.675;
   let target=null;
   for(const p of actors){
    const {x,y,size,id,obj,type,dist}=p;
    const alpha=clamp(1.16-dist/(vis*1.18),.09,1);
    if(type==='fish'){
-    drawSp(c,id,x,y,size,(obj.dir||1)*(a<0?-1:1),t+(obj.ph||0),alpha*(1-(obj.hide||0)*.75),sin(t+obj.ph)*.07);
+    if(!p.mesh10)drawSp(c,id,x,y,size,(obj.dir||1)*(a<0?-1:1),t+(obj.ph||0),alpha*(1-(obj.hide||0)*.75),sin(t+obj.ph)*.07);
     if(dist<6&&!v.seen[id]&&x>0&&x<W&&y>0&&y<H)v.seen[id]=1;
     const e=hypot((x-X)/frame,(y-Y)/fh);
     if(e<.46&&size>frame*.035&&alpha>.28&&(!target||e<target.e))target={...p,e};
@@ -301,11 +306,29 @@ const Ocean=(()=>{
  }
  function init(v){
   $('diveUI').classList.toggle('first10',!!S.first10);
-  if(!S.first10)return;
-  v.ocean={z:0,yaw:0,pitch:.38,forward:0,side:0};
-  v.fish.forEach((f,i)=>f.z=(hash(i+132)-.5)*7);
-  for(const s of v.schools)if(s.nursery)s.hx=s.cx=9;
+  $('defBtn').innerHTML=S.first10?'↓ 하강':'<b>−</b>배기';
+  $('infBtn').innerHTML=S.first10?'↑ 상승':'<b>+</b>급기';
+  $('flip10').textContent=S.first10?'2D 보기':'3D 보기';
+  if(!S.first10){v.ocean=null;return}
+  v.ocean={z:0,yaw:v.dir<0?PI:0,pitch:.38,forward:0,side:0};
+  v.fish.forEach((f,i)=>f.z??=(hash(i+132)-.5)*7);
   reset();
+ }
+ function flip(v){
+  if(!v||v.done||v.q||v.snap||v.ocean?.capture)return;
+  reset();v.keys={};v.tgt=null;v.mixed10=true;
+  S.view102=S.first10=!v.ocean;
+  if(!S.first10){
+   const p=1+v.y/10;
+   const lift=v.suit.b/1.5+v.tank.lift*.75-v.suit.b/p-v.tank.lift*(200-v.bar)/200;
+   v.bcd=clamp(p*lift,0,16);
+   v.dir=v.an.want=cos(v.ocean.yaw)<0?-1:1;
+   DK=min(VW/360,VH/600);
+   v.cam.x=clamp(v.x*PXM-VW/DK*.5,0,max(0,v.st.L*PXM-VW/DK));
+   v.cam.y=max(-VH/DK*.35,v.y*PXM-VH/DK*.45);
+  }
+  init(v);persist();
+  msg(S.first10?'3D · 왼쪽 스틱 이동 / 화면 밀어 둘러보기':'2D · 화면을 눌러 이동 / 배기·급기로 부력 조절',2);
  }
  function steer(v,dt){
   const o=v.ocean,k=v.keys;
@@ -336,5 +359,5 @@ const Ocean=(()=>{
   $('nav10').onclick=()=>{if(V?.ocean){V.ocean.yaw=Math.atan2(-V.ocean.z,7);V.ocean.pitch=.27}};
   addEventListener('blur',reset);addEventListener('resize',reset);
  }
- return {draw,init,steer,bind,ground};
+ return {draw,init,flip,steer,bind,ground};
 })();

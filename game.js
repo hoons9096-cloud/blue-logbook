@@ -54,7 +54,7 @@ function startDive(site, opt) {
   const got = (S.finds && S.finds[site.id]) || [];
   V.finds = (FINDS[site.id] || []).map((f, i) => ({ i, x: f[0], n: f[1], d: f[2], y: solidAt(site, f[0]) - .25, got: got.includes(i) }));
   initTrip(V); spawnLife(V.st); Ocean.init(V);
-  $('defBtn').innerHTML=V.ocean?'↓ 하강':'<b>−</b>배기';$('infBtn').innerHTML=V.ocean?'↑ 상승':'<b>+</b>급기';
+
   MODE = 'dive'; showDiveUI(true);
   msg(`${site.n} · 수온 ${site.temp}°C · 시야 ${V.st.vis.toFixed(1)}m`, 3);
   if(V.ocean)msg('왼쪽 스틱 이동 · 화면을 밀어 둘러보기 · ↓ 하강',4);
@@ -306,7 +306,7 @@ function endDive(kind) {
   if (kind !== 'cesa' && v.ceil > 0) violate('deco', '감압을 다 하지 않고 출수했어요');
   if (kind !== 'cesa' && v.maxD > 10 && !v.stopOk) v.noStop = 1;
   const r = {
-    first10:!!v.ocean,no: S.logs.length + 1, site: v.st.id, siteN: v.st.n, day: S.day, maxD: +v.maxD.toFixed(1), avgD: +(v.sumD / Math.max(1, v.t)).toFixed(1), min: Math.round(v.t / 60), bar0: 200, bar1: Math.max(0, Math.round(v.bar)), temp: v.st.temp, vis: v.st.vis,
+    mixed10:!!v.mixed10,first10:!!v.ocean,no: S.logs.length + 1, site: v.st.id, siteN: v.st.n, day: S.day, maxD: +v.maxD.toFixed(1), avgD: +(v.sumD / Math.max(1, v.t)).toFixed(1), min: Math.round(v.t / 60), bar0: 200, bar1: Math.max(0, Math.round(v.bar)), temp: v.st.temp, vis: v.st.vis,
     suit: v.suit.n, gas: v.fO2 > .21 ? 'EAN32' : '공기', seen: Object.keys(v.seen), photos: v.photos.map(p => ({ id: p.id, stars: p.stars })), viol: v.viol.map(x => x.t), touch: v.touch, stop: v.stopOk, noStop: !!v.noStop, budOk: v.bud.okN, budMiss: v.bud.missN, cesa: kind === 'cesa'
   };
   r.violN = v.viol.length;
