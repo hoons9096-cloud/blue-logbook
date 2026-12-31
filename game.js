@@ -8,6 +8,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, k) => a + (b - a) * k;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
 // ── 그림
@@ -49,7 +50,7 @@ function startDive(site, opt) {
     an: { face: 1, want: 1, pitch: 0, kp: 0, amp: .2 }, surfT: 0, done: false, breath: 0, lung: 0, msgT: 0, flash: 0, snap: null, startTis: S.tis.slice(), cold: 1 + Math.max(0, suit.warm - site.temp) * .03, ooa: false, depT: 0, ppT: 0, decoT: 0, boatX: 6
   };
   V.cold = 1 + Math.max(0, (suit.warm - site.temp)) * .035;
-  V.it = S.items || {}; V.mis = opt.mis || []; V.found = []; V.hookPh = false;
+  V.qw = {}; V.qN = 0; V.qCd = 1.5; V.q = null; V.qRes = []; V.it = S.items || {}; V.mis = opt.mis || []; V.found = []; V.hookPh = false;
   const got = (S.finds && S.finds[site.id]) || [];
   V.finds = (FINDS[site.id] || []).map((f, i) => ({ i, x: f[0], n: f[1], d: f[2], y: solidAt(site, f[0]) - .25, got: got.includes(i) }));
   spawnLife(site);
@@ -194,6 +195,7 @@ function diveUpdate(dt) {
   v.cam.y += (clamp(ty, -vh * .35, (st.pr.reduce((a, p) => Math.max(a, p[1]), 0) + 6) * PXM - vh) - v.cam.y) * Math.min(1, dt * 3);
   v.flash -= dt;
   hudDive();
+  knowTick(v, dt);
 }
 function bcdAdj(dt, s) { const v = V; if (!v) return; const P = 1 + v.y / 10; if (s > 0) { if (v.bar > 1) v.bcd = Math.min(16, v.bcd + dt * TS * .6 * P / P * 1); } else { v.bcd = Math.max(0, v.bcd - dt * TS * 1.1); if (v.bcd > 0 && Math.random() < dt * 20) v.parts.push({ k: 'bub', x: v.x - v.dir * .1, y: v.y - .6, vx: rnd(-.02, .02), vy: -.25, life: 60, s: rnd(1, 2.4) }); } }
 function exhale(x, y, n) { for (let i = 0; i < n; i++) V.parts.push({ k: 'bub', x: x + rnd(-.1, .1), y: y + rnd(-.1, .1), vx: rnd(-.02, .02), vy: rnd(-.35, -.2), life: 80, s: rnd(1.2, 3.2) }); }
@@ -311,6 +313,7 @@ function endDive(kind) {
   r.viol = v.viol.map(x => x.t); r.viol0 = v.viol.length === 0;
   r.csd = clubDelta(r, v.st); S.cs = (S.cs || CS0) + r.csd; r.cs = S.cs; r.cupR = typeof cupApply === 'function' ? cupApply(r) : null;
   // 미션·보상
+  r.qz = v.qRes.map(x => ({ t: KNOW_T[KNOW.find(q => q.id === x.id).t], ok: x.ok }));
   r.mis = v.mis.map(m => ({ t: m.t, dp: m.dp, ok: !!misDone(m, v, r) }));
   S.finds = S.finds || {}; const fl = S.finds[v.st.id] || (S.finds[v.st.id] = []); r.found = v.found.map(i => FINDS[v.st.id][i][1]); v.found.forEach(i => { if (!fl.includes(i)) fl.push(i); });
   // 과정
@@ -324,7 +327,7 @@ function endDive(kind) {
   // 공기 소비 실력 (경험이 쌓이면 SAC가 줄어요)
   S.sac = Math.max(11, +(S.sac - (v.viol.length ? 0 : .35)).toFixed(2));
   const misDp = r.mis.filter(m => m.ok).reduce((a, m) => a + m.dp, 0); S.misDone = (S.misDone || 0) + r.mis.filter(m => m.ok).length;
-  r.dp = Math.round(Math.max(10, r.score * .8) + v.photos.reduce((a, p) => a + p.stars * 4, 0) + misDp + v.found.length * 50 + newSp.length * 10);
+  r.dp = Math.round(Math.max(10, r.score * .8) + v.photos.reduce((a, p) => a + p.stars * 4, 0) + misDp + v.found.length * 50 + newSp.length * 10 + v.qRes.filter(x => x.ok).length * 15);
   const lv0 = lvOf(S.xp || 0); S.dp = (S.dp || 0) + r.dp; S.xp = (S.xp || 0) + r.dp; r.lvUp = lvOf(S.xp) > lv0 ? lvOf(S.xp) : 0;
   S.tis = v.tis.slice(); S.logs.push(r); S.totalMin += r.min; S.maxD = Math.max(S.maxD || 0, r.maxD);
   if (S.course && S.course === (v.course && v.course.id)) S.course = null;
@@ -334,3 +337,32 @@ function endDive(kind) {
   persist();
   setTimeout(() => { MODE = 'home'; showDiveUI(false); V = null; showResult(r, newSp, newPh, certGot); }, 600);
 }
+
+// ── 상황 문제: 다이빙 중 맞는 순간에 오픈워터 지식 문제를 냄
+const DANGER = ['scorpion', 'lion', 'moray', 'shark', 'whitetip', 'jelly', 'barracuda'];
+function knowTick(v, dt) {
+  if (S.qOff || v.q || v.done || v.qN >= 3) return; v.qCd -= dt; if (v.qCd > 0) return;
+  const b = v.bud, st = v.st, W = k => !v.qw[k];
+  let k = null;
+  if (v.t < 6 * TS && v.y < 1.2) k = st.cur > .1 && W('cur') ? 'cur' : (Math.random() < .5 ? 'pre' : 'surf');
+  else if (b.sig && b.sig.k === 'ok' && b.sigT > 20 && W('sig')) k = 'sig';
+  else if (v.warn.fast && W('fast')) k = 'fast';
+  else if (v.bar < 50 && W('low')) k = 'low';
+  else if (v.bar < 100 && W('air')) k = 'air';
+  else if (v.ndl < 5 && v.y > 5 && v.ceil <= 0 && W('ndl')) k = 'ndl';
+  else if (b.lostT > 25 && W('bud')) k = 'bud';
+  else if (v.y > 18.5 && W('deep')) k = 'deep';
+  else if (v.y >= 10 && W('d10')) k = 'd10';
+  else if (v.y > 3 && v.y < 9 && v.vy > .05 && v.t < 240 * TS && W('desc')) k = 'desc';
+  else if (v.stopT > 30 && W('stop')) k = 'stop';
+  else if (v.touch > 0 && W('touch')) k = 'touch';
+  else if (v.photos.length && W('cam')) k = 'cam';
+  else if (W('ani') && v.fish.some(f => DANGER.includes(f.id) && !f.gone && Math.hypot(f.x - v.x, f.y - v.y) < 5)) k = 'ani';
+  else if (v.y > 5 && floorAt(st, v.x) - v.y > 9 && W('mid')) k = 'mid';
+  else if (st.temp < 20 && v.y > 5 && v.t > 600 * TS && W('cold')) k = 'cold';
+  if (!k) return;
+  v.qw[k] = 1; if (k === 'pre' || k === 'surf' || k === 'cur') v.qw.pre = v.qw.surf = v.qw.cur = 1;
+  const q = pickKnow(k); if (!q) return;
+  v.qN++; v.q = q; v.keys = {}; v.tgt = null; askKnow(q, ok => { v.qRes.push({ id: q.id, ok }); v.q = null; v.qCd = 25; });
+}
+function pickKnow(w) { const L = KNOW.filter(q => q.w === w); if (!L.length) return null; const n = L.filter(q => !(S.qz || {})[q.id]); return pick(n.length ? n : L); }

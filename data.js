@@ -132,6 +132,7 @@ const ITEMS = [
 ];
 const LEVELS = [[0, '초보 다이버'], [120, '바다 산책자'], [300, '버블 메이커'], [600, '부력의 달인'], [1000, '산호 친구'], [1600, '해류 타는 다이버'], [2400, '블루 헌터'], [3500, '심해의 눈'], [5000, '바다의 전설']];
 const BADGES = [
+  { id: 'know', n: '오픈워터 박사', d: '오픈워터 지식 문제를 모두 맞혔어요', ok: s => Object.keys(s.qz || {}).length >= KNOW.length },
   { id: 'first', n: '첫 입수', d: '첫 다이빙을 마쳤어요', ok: (s, r) => s.logs.length >= 1 },
   { id: 'clean', n: '깃털 부력', d: '바닥에 한 번도 닿지 않고 다이빙', ok: (s, r) => r && r.touch === 0 && r.min >= 20 },
   { id: 'safe5', n: '안전 제일', d: '위반 없는 다이빙 5회', ok: s => s.logs.filter(l => l.viol0).length >= 5 },

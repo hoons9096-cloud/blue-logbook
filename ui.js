@@ -123,10 +123,13 @@ function showResult(r, newSp, newPh, certGot) {
   if (r.stop) notes.push(['ok', '안전 정지 3분 완료']);
   if (!r.touch) notes.push(['ok', '한 번도 바닥에 닿지 않았어요. 부력 조절 최고!']);
   h += `<div class="sec">평가 · ${r.score}점</div><ul class="notes">${notes.map(([k, t]) => `<li class="${k}">${esc(t)}</li>`).join('')}</ul>`;
+  if (r.qz && r.qz.length) h += `<div class="sec">다이빙 중 문제 ${r.qz.filter(x => x.ok).length}/${r.qz.length}</div><ul class="notes">${r.qz.map(x => `<li class="${x.ok ? 'ok' : 'bad'}">${x.ok ? '✓' : '✗'} ${esc(x.t)}${x.ok ? ' <b style="float:right;color:#ffe08a">+15</b>' : ''}</li>`).join('')}</ul>`;
+  const aq = S.qOff ? null : pickKnow('after'); if (aq) h += `<div class="sec">수면 휴식 문제</div><div id="aqB" class="aqb"></div>`;
   h += `<div class="sec">수면 휴식</div><p class="note">몸에 남은 질소는 쉬는 동안 빠져요. 오래 쉴수록 다음 다이빙의 무감압 시간이 길어져요.</p>
   <div class="row"><button class="btn" data-si="60">1시간 쉬기</button><button class="btn" data-si="120">2시간 쉬기</button><button class="btn g" data-si="day">다음 날</button></div>
   <button class="btn full ghost" id="cardB">로그 카드 이미지로 저장</button>`;
   modal(h); if (r.grade === 'S' || certGot) beep(0);
+  if (aq) knowInline($('aqB'), aq, '다이빙 뒤 상황', (ok, first) => { if (first) { S.dp += 5; S.xp += 5; persist(); $('aqB').insertAdjacentHTML('beforeend', '<div class="dpw">+5 DP</div>'); } });
   $('mB').querySelectorAll('[data-si]').forEach(b => b.onclick = () => { const k = b.dataset.si; tisStep(S.tis, 1, .79, k === 'day' ? 900 : +k); if (k === 'day') S.day++; persist(); closeModal(); homeRender(); });
   $('cardB').onclick = () => logCard(r);
 }
@@ -320,7 +323,9 @@ function openCourses() {
   let h = '<div class="list">';
   COURSES.forEach(c => { const done = S.cert[c.id], on = S.course === c.id, can = c.need(S); h += `<div class="lg"><div class="lgh"><b>${esc(c.n)}</b>${done ? '<span class="tag ok">완료</span>' : on ? '<span class="tag">진행 중</span>' : ''}</div><div class="lgs">${esc(CERTS[c.id].d)}</div><div class="lgs">조건: ${esc(c.needT)}${c.goal ? '<br>과정 다이빙: ' + esc(c.goal) : '<br>퀴즈 3문제'}</div>${done ? '' : on ? '<button class="btn s ghost" data-x="1">과정 그만두기</button>' : `<button class="btn s g" data-c="${c.id}" ${can ? '' : 'disabled'}>시작하기</button>`}</div>`; });
   h += '</div><div class="sec">기록으로 받는 라이선스</div><div class="list">' + AUTO_LIC.map(l => `<div class="lg"><div class="lgh"><b>${esc(CERTS[l.id].n)}</b>${S.cert[l.id] ? '<span class="tag ok">완료</span>' : ''}</div><div class="lgs">${esc(CERTS[l.id].d)}</div></div>`).join('') + '</div>';
+  h += knowSection();
   sheet('라이선스', '과정을 마치거나 기록을 채우면 받아요', h);
+  knowBind();
   $('shB').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const c = COURSES.find(x => x.id === b.dataset.c); if (c.quiz) { closeSheet(); quiz(0, 0); return; } S.course = c.id; persist(); homeRender(); openCourses(); });
   const x = $('shB').querySelector('[data-x]'); if (x) x.onclick = () => { S.course = null; persist(); homeRender(); openCourses(); };
 }
@@ -343,7 +348,7 @@ function homeDraw(c, dt) {
 // ── 루프·입력
 let last = 0;
 function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; cv.width = VW * DPR; cv.height = VH * DPR; cv.style.width = VW + 'px'; cv.style.height = VH + 'px'; }
-function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (MODE === 'dive' && V) { diveUpdate(dt); if (V) diveDraw(ctx); } else homeDraw(ctx, dt); }
+function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (MODE === 'dive' && V) { if (!V.q) diveUpdate(dt); if (V) diveDraw(ctx); } else homeDraw(ctx, dt); }
 function boot() {
   cv = $('c'); ctx = cv.getContext('2d'); load(); resize(); addEventListener('resize', resize);
   homeRender();
@@ -370,3 +375,43 @@ function boot() {
   wait();
 }
 boot();
+
+// ── 오픈워터 지식 문제 화면
+function knowCard(q, tag) {
+  const ord = shuffle(q.a.map((a, i) => i));
+  return { ord, html: `<p class="c kn">${tag} · ${esc(KNOW_T[q.t])}</p><h2 class="knq">${esc(q.q)}</h2><div class="list">${ord.map(i => `<button class="btn full kna" data-a="${i}">${esc(q.a[i])}</button>`).join('')}</div>` };
+}
+function knowMark(q, ok) { S.qz = S.qz || {}; S.qzN = (S.qzN || 0) + 1; const first = ok && !S.qz[q.id]; if (ok) S.qz[q.id] = 1; persist(); return first; }
+function askKnow(q, done) {
+  const { html } = knowCard(q, '다이빙 중 상황 문제');
+  modal(html + '<p class="note" style="text-align:center">문제를 푸는 동안 물속 시간은 멈춰요</p>'); beep(1);
+  $('mB').querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+    const ok = +b.dataset.a === q.c; knowMark(q, ok); beep(ok ? 0 : 2);
+    modal(`<div class="kres ${ok ? 'gA' : 'gD'}">${ok ? '정답' : '아쉬워요'}</div><h2 style="font-size:17px">${esc(q.q)}</h2><div class="crs ${ok ? 'ok' : ''}"><b>${esc(q.a[q.c])}</b><br>${esc(q.ex)}</div>${ok ? '<div class="dpw">+15 DP (다이빙을 마칠 때 받아요)</div>' : ''}<button class="btn full g" id="knB">다이빙 계속하기</button>`);
+    $('knB').onclick = () => { closeModal(); done(ok); };
+  });
+}
+function knowInline(box, q, tag, onAns) {
+  const { html } = knowCard(q, tag); box.innerHTML = html;
+  box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+    const ok = +b.dataset.a === q.c, first = knowMark(q, ok); beep(ok ? 0 : 2);
+    box.querySelectorAll('[data-a]').forEach(x => { x.disabled = true; const i = +x.dataset.a; if (i === q.c) x.classList.add('right'); else if (x === b) x.classList.add('wrong'); });
+    box.insertAdjacentHTML('beforeend', `<div class="crs ${ok ? 'ok' : ''}"><b>${ok ? '정답!' : '정답은: ' + esc(q.a[q.c])}</b><br>${esc(q.ex)}</div>`);
+    if (onAns) onAns(ok, first);
+  });
+}
+function knowStat() { const qz = S.qz || {}; return Object.keys(KNOW_T).map(t => { const L = KNOW.filter(q => q.t === t); return [t, L.filter(q => qz[q.id]).length, L.length]; }); }
+function knowSection() {
+  const st = knowStat(), got = st.reduce((a, x) => a + x[1], 0);
+  return `<div class="sec">오픈워터 지식 ${got}/${KNOW.length}</div><p class="note">다이빙 중 상황이 생기면 그 상황에 맞는 문제가 나와요(한 번에 최대 3개). 맞히면 +15 DP. 오픈워터 최종 시험이 다루는 내용을 게임에 맞게 새로 쓴 문제예요.</p><div class="knst">${st.map(([t, a, n]) => `<div><span>${esc(KNOW_T[t])}</span><div class="tr"><i style="width:${Math.round(a / n * 100)}%"></i></div><b>${a}/${n}</b></div>`).join('')}</div><div class="row"><button class="btn s g" id="kRev">못 맞힌 문제 5개 복습</button><button class="btn s ghost" id="kTog">다이빙 중 문제 ${S.qOff ? '켜기' : '끄기'}</button></div>`;
+}
+function knowBind() {
+  $('kTog').onclick = () => { S.qOff = !S.qOff; persist(); openCourses(); };
+  $('kRev').onclick = () => { const n = KNOW.filter(q => !(S.qz || {})[q.id]); const L = shuffle((n.length ? n : KNOW).slice()).slice(0, 5); review(L, 0, 0); };
+}
+function review(L, i, right) {
+  if (i >= L.length) { modal(`<h2>${right}/${L.length} 맞혔어요</h2><p class="c">오픈워터 지식 ${Object.keys(S.qz || {}).length}/${KNOW.length}</p><button class="btn full g" id="rvB">닫기</button>`); $('rvB').onclick = () => { closeModal(); openCourses(); }; return; }
+  modal(`<div id="rvX"></div><button class="btn full g" id="rvN" style="display:none;margin-top:10px">${i + 1 < L.length ? '다음 문제' : '결과 보기'}</button>`);
+  let ok0 = false; knowInline($('rvX'), L[i], `복습 ${i + 1}/${L.length}`, ok => { ok0 = ok; $('rvN').style.display = ''; });
+  $('rvN').onclick = () => review(L, i + 1, right + (ok0 ? 1 : 0));
+}
