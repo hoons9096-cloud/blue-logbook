@@ -100,16 +100,51 @@ const Ocean=(()=>{
      }
     }
    }
+   // Fan branches share a plane, with varied headings and fork angles.
+   function fan(x,y,z,h,seed){
+    const dx=sin(seed*.7),dz=cos(seed*.7),col=hash(seed+4)>.5?[255,108,64]:[255,78,123];
+    function limb(p,angle,len,n){
+     const q=[p[0]+dx*len*sin(angle),p[1]-len*cos(angle),p[2]+dz*len*sin(angle)];
+     const r=.009*h*(1+n),b=[p[0]-r*dx,p[1],p[2]-r*dz],d=[q[0]+r*dx*.75,q[1],q[2]+r*dz*.75];
+     face(b,[p[0]+r*dx,p[1],p[2]+r*dz],d,col,1.25-.1*n);
+     face(b,d,[q[0]-r*dx*.75,q[1],q[2]-r*dz*.75],col,1.23-.1*n);
+     if(n){limb(q,angle*.9+.42,len*.81,n-1);limb(q,angle*.9-.4,len*.82,n-1)}
+     else face(q,[q[0]-.027*h,q[1]-.06*h,q[2]],[q[0]+.027*h,q[1]-.045*h,q[2]+.03*h],[255,210,120],1);
+    }
+    for(const a of [-.94,0,.94])limb([x,y,z],a,h*.29,4);
+   }
+   function panel(x,y,z,w,h,d,col){
+    const p=[x,y,z],q=[x+w,y,z],r=[x+w,y,z+d],s=[x,y,z+d];
+    face(p,q,r,col,1);face(p,r,s,col,1);
+    for(const [a,b] of [[p,q],[q,r],[r,s],[s,p]]){
+     const u=[a[0],y+h,a[2]],v=[b[0],y+h,b[2]];
+     face(a,b,u,col,.68);face(u,b,v,col,.55);
+    }
+   }
+   if(st.wreck){
+    const {x0,x1,top}=st.wreck,rust=[149,91,55];
+    panel(x0+4,top-.05,-4,x1-x0-8,7,8,rust);
+    for(let i=x0+5;i<x1-5;i+=3)for(const z of [-3.9,3.9]){
+      panel(i,top-1,z,.08,1,.08,rust);panel(i,top-1,z,3,.07,.07,rust);
+    }
+    for(let i=x0+12;i<x1-12;i+=28){
+     panel(i,top-2.4,1,5,2.4,2,rust);panel(i-.2,top-2.5,.8,5.4,.14,2.4,[85,121,102]);
+     for(let j=0;j<4;j++)panel(i+.4+j,top-2,.96,.63,.6,.06,[20,42,46]);
+     panel(i+2,top-7,2,.17,5,.17,rust);
+    }
+   }
    for(let i=center-30;i<center+30;i++)for(let j=-22;j<22;j++){
     const pt=(x,z)=>[x,ground(st,x,z),z];
     const a=pt(i,j),b=pt(i+1,j),c=pt(i+1,j+1),d=pt(i,j+1);
+    if(st.wreck&&i>=st.wreck.x0+4&&i<st.wreck.x1-4&&abs(j)<4)continue;
     const seed=i*137+j*19+st.L,k=hash(seed),sand=abs(j+sin(i*.55)*1.7)<1.9;
     const col=sand?[173,193,166]:[61,125,115];
     face(a,b,c,col,.83+.2*k);face(a,c,d,col,.78+.19*hash(seed+1));
     if(sand||k<.49||abs(j)>13)continue;
     const w=.42+hash(seed+3)*.94,h=w*(.4+hash(seed+8)*.87);
     rock(i,a[1]+.24,j,w,h,[54,107,107],seed);
-    if(k>.8)coral(i,a[1]+.28-h,j,.38+hash(seed+7)*(st.coral==='kelp'?2.2:1.1),seed,st.coral==='kelp'?[113,164,63]:palettes[floor(hash(seed+9)*5)]);
+    if(k>.917&&st.coral!=='kelp')fan(i,a[1]+.37-h,j,1.15+hash(seed+3)*1.15,seed);
+    else if(k>.74)coral(i,a[1]+.28-h,j,.38+hash(seed+7)*(st.coral==='kelp'?2.2:1.1),seed,st.coral==='kelp'?[113,164,63]:palettes[floor(hash(seed+9)*5)]);
     else if(k>.61)for(let l=0;l<3;l++)rock(i+.22*l,a[1]-.55*h-.18*l,j,.55-.09*l,.15,[194,129,70],seed+l);
    }
    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);count=data.length/6;
@@ -118,7 +153,7 @@ const Ocean=(()=>{
    if(openGL()){
     const w=Math.round(VW*min(DPR,1.45)),h=Math.round(VH*min(DPR,1.45));
     if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h;gl.viewport(0,0,w,h)}
-    const cx=Math.round(v.x/16)*16,key=v.st.id+':'+cx;
+    const cx=floor(v.x/16)*16+8,key=v.st.id+':'+cx;
     if(key!==cache){terrain(v,cx);cache=key}
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform3f(uniforms.eye,v.x,o.eye,o.z);
@@ -223,6 +258,14 @@ const Ocean=(()=>{
    const x=((hash(i)*W*2-o.yaw*F*.55-o.z*15+t*3)%W+W)%W,y=((hash(i+94)*H-t*(i%9+2)-o.pitch*F-v.y*25)%H+H)%H;
    c.fillStyle=night?'#40ffda':'#c2feff';c.globalAlpha=.12+.35*hash(i+43);c.beginPath();c.arc(x,y,.4+hash(i)*1.35,0,TAU);c.fill();
   }
+  for(let i=0;i<20;i++){
+   const phase=(t*.48+hash(i+53))%1;
+   if(phase>.84||v.y<.45)continue;
+   const x=W*(i%2?.12:.88)+sin(t*2+i)*22+hash(i)*16,y=H*(1.1-phase*1.32),r=1+hash(i+44)*6;
+   c.globalAlpha=.42*(1-phase);c.strokeStyle='#b9f5ff';c.lineWidth=.85;
+   c.beginPath();c.ellipse(x,y,r*1.12,r*.91,sin(i+t)*.35,0,TAU);c.stroke();
+   c.fillStyle='#fff';c.beginPath();c.arc(x-r*.37,y-r*.37,r*.25,0,TAU);c.fill();
+  }
   c.restore();
   const shade=c.createRadialGradient(X,Y,min(W,H)*.24,X,Y,hypot(X,Y));
   shade.addColorStop(0,'#00182900');shade.addColorStop(1,night?'#000319ef':'#00132a9a');c.fillStyle=shade;c.fillRect(0,0,W,H);
@@ -251,7 +294,10 @@ const Ocean=(()=>{
   c.fillStyle=c.strokeStyle;c.beginPath();c.arc(X,Y,2,0,TAU);c.fill();
   c.textAlign='center';c.font='bold 12px sans-serif';
   if(target){c.fillStyle='#042436b8';c.beginPath();c.roundRect(X-72,Y+fh/2-30,144,24,12);c.fill();c.fillStyle='#97ffdc';c.fillText(SPC[target.id].n+' · '+target.dist.toFixed(1)+' m',X,Y+fh/2-14)}
-  const nav=$('nav10');nav.textContent=(a>.86?'전방':b>.5?'← 왼쪽으로':b<-.5?'오른쪽으로 →':'뒤쪽')+'　'+Math.round(v.x)+' m';
+  const partner=friend?.site===v.st.id?friend:v.bud;
+  const dx=partner.x-v.x,dz=partner===v.bud?-1.35:(partner.z||0)-o.z;
+  const rel=Math.atan2(dz*a-dx*b,dx*a+dz*b);
+  const nav=$('nav10');nav.textContent=(a>.86?'전방':b>.5?'← 왼쪽으로':b<-.5?'오른쪽으로 →':'뒤쪽')+'　'+Math.round(v.x)+' m · '+(partner===v.bud?'버디':'친구')+(abs(rel)<.5?' ↑':abs(rel)>2.66?' ↓':rel>0?' ↗':' ↖');
  }
  function init(v){
   $('diveUI').classList.toggle('first10',!!S.first10);
