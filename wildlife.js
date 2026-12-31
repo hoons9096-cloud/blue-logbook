@@ -1,10 +1,11 @@
 'use strict';
 // Build a two-sided relief mesh from the game's species cutouts. A distance
 // field keeps thin fins narrow and rounds the torso on both flanks.
-const Wildlife=(()=>{
+function makeWildlife(){
  let program,locations,disabled=false;
  const models=new Map();
  function build(g,id){
+  if(Marine.ids.includes(id)&&ok(IMG.marineAtlas))return Marine.mesh(g,id);
   const im=IMG[id],n=72,h=Math.max(16,Math.min(96,Math.round(n*im.naturalHeight/im.naturalWidth)));
   const canvas=document.createElement('canvas');canvas.width=n;canvas.height=h;
   const ctx=canvas.getContext('2d');ctx.drawImage(im,0,0,n,h);
@@ -79,7 +80,29 @@ const Wildlife=(()=>{
     uv=texcoord;vec3 p=vertex,n=normal;
     float phase=swim.x,kind=swim.y,turn=swim.z,dip=swim.w;
     float tail=1.-smoothstep(.0,.73,uv.x);
-    if(kind<.5){
+    if(kind>7.5){
+     float k=1.-smoothstep(-.44,.26,p.x);
+     p.z+=.125*k*k*sin(phase+5.*p.x);
+     p.x+=.023*k*k*abs(sin(phase+5.*p.x));
+     p.y+=.008*sin(phase*.52);
+    }else if(kind>6.5){
+     float span=abs(p.z)*2.;
+     float bend=phase-1.95*span;
+     p.y+=.245*span*span*sin(bend)+.024*sin(phase);
+     p.z*=1.-.15*span*abs(cos(bend));
+     n.z-=n.y*sign(p.z)*span*(.98*sin(bend)-.96*span*cos(bend));
+     p.z+=.04*smoothstep(.17,.7,-p.x)*sin(phase+p.x*5.);
+    }else if(kind>5.5){
+     if(floor(uv.x)==9.){
+      float side=sign(p.z),a=.82*sin(phase-.8*abs(p.z))-.12;
+      mat2 rot=mat2(cos(a),sin(a),-sin(a),cos(a));
+      vec2 fin=rot*vec2(abs(p.z)-.125,p.y-.02);
+      p.zy=vec2((fin.x+.125)*side,fin.y+.02);
+      p.x+=.12*cos(phase)*smoothstep(.14,.49,abs(p.z));
+      n.zy=rot*vec2(n.z*side,n.y);n.z*=side;
+     }
+     p.y+=.015*sin(phase-.4);
+    }else if(kind<.5){
      p.z+=.105*tail*tail*sin(phase+uv.x*5.)+.015*sin(phase+2.);
      p.x+=.028*tail*abs(sin(phase));
      p.y+=.008*sin(phase*.45+uv.x);
@@ -119,7 +142,17 @@ const Wildlife=(()=>{
    varying vec2 uv;
    varying vec3 norm,view;
    void main(){
-    vec4 t=texture2D(skin,uv);if(t.a<.26)discard;
+    float mat=floor(uv.x);
+    vec2 st=vec2(fract(uv.x),uv.y);
+    vec2 tile=mat==2.?vec2(1.,0.):mat==4.?vec2(1.):mat==1.?vec2(0.):vec2(0.,1.);
+    vec4 t=texture2D(skin,mat<.5?uv:(tile+clamp(st,.01,.99))*.5);
+    if(t.a<.26)discard;
+    if(mat==5.)t.rgb=vec3(.84,.77,.54);
+    if(mat==6.)t.rgb=vec3(.014,.022,.024);
+    if(mat==7.)t.rgb=vec3(.61,.42,.11);
+    if(mat==8.)t.rgb=vec3(1.);
+    if(mat==10.)t.rgb=vec3(.33,.42,.47)+t.rgb*.085;
+    if(mat==2.||mat==4.||mat==10.||mat==1.)t.rgb=mix(t.rgb,mat==1.?vec3(.75,.64,.41):vec3(.78,.85,.83),smoothstep(.22,.8,norm.y));
     vec3 n=normalize(norm);
     vec3 light=normalize(vec3(-.25,-1.,.28));
     float f=view.z*axis.z-view.y*axis.w;
@@ -137,14 +170,14 @@ const Wildlife=(()=>{
   locations={};for(const key of ['axis','lens','swim','center','water','lighting'])locations[key]=g.getUniformLocation(program,key);
   for(const key of ['vertex','normal','texcoord'])locations[key]=g.getAttribLocation(program,key);
  }
- function draw(g,actors,v,o,F,sea,vis){
+ function draw(g,actors,v,o,F,sea,vis,width=VW,height=VH){
   if(disabled)return;
   try{
    if(!program)setup(g);
    const L=locations,t=v.t/TS;
    g.useProgram(program);
    g.uniform4f(L.axis,Math.cos(o.yaw),Math.sin(o.yaw),Math.cos(o.pitch),Math.sin(o.pitch));
-   g.uniform2f(L.lens,2*F/VW,2*F/VH);
+   g.uniform2f(L.lens,2*F/width,2*F/height);
    g.uniform4f(L.water,sea[0]/255,sea[1]/255,sea[2]/255,vis);
    g.enable(g.BLEND);g.blendFuncSeparate(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA,g.ONE,g.ONE_MINUS_SRC_ALPHA);
    let previous=null;
@@ -164,16 +197,16 @@ const Wildlife=(()=>{
     const seed=obj.phase10??=(obj.ph||0),dt=clamp(t-(obj.last10??t),0,.1);
     obj.last10=t;
     const speed=Math.hypot(obj.vx||0,obj.vy||0);
-    const freq=[SPC[id].m>1?2.2:5.4,1.55,2.15,2.45,1.4,1.6][m.mode];
+    const freq=[SPC[id].m>1?2.2:5.4,1.55,2.15,2.45,1.4,1.6,1.82,1.34,1.97][m.mode];
     obj.wave10=(obj.wave10??seed)+dt*freq*(obj.rest?.18:1+speed*1.4);
     const goal=obj.a!=null?Math.atan2(Math.cos(obj.a)*.83,-Math.sin(obj.a)*1.6):
-      m.mode>=3?1.3+Math.sin(seed)*.6:Math.atan2(.11*Math.cos(obj.ph*.7),obj.vx||obj.dir*.15);
+      m.mode>=3&&m.mode<6?1.3+Math.sin(seed)*.6:Math.atan2(.11*Math.cos(obj.ph*.7),obj.vx||obj.dir*.15);
     let yaw=obj.yaw10??goal;
     yaw+=Math.atan2(Math.sin(goal-yaw),Math.cos(goal-yaw))*(1-Math.exp(-dt*4.6));
     obj.yaw10=yaw;
     const tilt=clamp((obj.vy||0)*1.3,-.48,.48)+.03*Math.sin(obj.wave10*.5);
     g.uniform4f(L.center,wx-v.x,wy-o.eye,wz-o.z,len);
-    g.uniform4f(L.swim,obj.wave10,m.mode,yaw,tilt);
+    g.uniform4f(L.swim,obj.wave10,m.mode,p.angle??yaw,tilt);
     g.uniform2f(L.lighting,v.sky===2?.85:1.08,(1-(obj.hide||0)*.72)*(id==='jelly'?.72:1));
     g.drawElements(g.TRIANGLES,mesh.count,g.UNSIGNED_SHORT,0);p.mesh10=true;
    }
@@ -181,4 +214,5 @@ const Wildlife=(()=>{
   finally{g.disable(g.BLEND);if(locations)for(const k of ['vertex','normal','texcoord'])g.disableVertexAttribArray(locations[k])}
  }
  return {draw};
-})();
+}
+const Wildlife=makeWildlife();

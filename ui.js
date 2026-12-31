@@ -36,7 +36,7 @@ function hudDive() {
   const bk = clamp(v.Bk || 0, -6, 6); $('bcdNeedle').style.left = (50 + bk / 6 * 46) + '%';
   $('bcdTxt').textContent = Math.abs(bk) < .6 ? '중성' : bk > 0 ? '떠오름' : '가라앉음';
 }
-function showDiveUI(on) { $('diveUI').classList.toggle('off', !on); $('home').classList.toggle('off', on); if (on) { $('dpvBtn').classList.toggle('off', !(S.items && S.items.dpv)); $('okBtn').classList.add('off'); $('hookBtn').classList.add('off'); $('exitBtn').classList.add('off'); } }
+function showDiveUI(on) { $('diveUI').classList.toggle('off', !on); $('home').classList.toggle('off', on); if (on) { $('dpvBtn').classList.toggle('off', !(S.items && S.items.dpv)); $('okBtn').classList.add('off'); $('hookBtn').classList.add('off'); $('exitBtn').textContent='출수하기';$('exitBtn').classList.remove('returning');$('exitInfo').textContent=''; } }
 function showPolaroid(url, n, st) { const el = $('pol'); el.innerHTML = `<img src="${url}" alt=""><b>${esc(n)}</b><span>${stars(st)}</span>`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(showPolaroid.tm); showPolaroid.tm = setTimeout(() => el.classList.remove('on'), 2600); }
 
 // ── 시트·모달
@@ -325,7 +325,8 @@ function openDex() {
   let h = `<div class="stat"><span>만난 생물 <b>${seen}/${ids.length}</b></span><span>사진 <b>${ph}</b></span></div><div class="dex">`;
   ids.forEach(id => { const e = S.spc[id], sp = SPC[id], u = e && e.st ? getPhoto(id) : null; h += `<button class="dx ${e ? '' : 'un'}" data-d="${id}">${u ? `<img class="p" src="${u}" alt="">` : `<img class="s" src="img/sp/${id}.webp" alt="" style="${e ? '' : 'filter:brightness(0) opacity(.35)'}">`}<b>${e ? esc(sp.n) : '???'}</b>${e ? `<span>${e.st ? stars(e.st) : '사진 없음'}</span>` : `<span style="color:${RARC[sp.r]}">${RARE[sp.r]}</span>`}</button>`; });
   h += '</div>';
-  sheet('생물 도감', '내가 찍은 사진으로 채워져요', h);
+  sheet('생물 도감', '내가 찍은 사진으로 채워져요', '<button class="btn full g" id="seaModels">3D 생물 관찰실</button>'+h);
+  $('seaModels').onclick=Marine.gallery;
   $('shB').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const id = b.dataset.d, e = S.spc[id], sp = SPC[id]; if (!e) return; const u = getPhoto(id); const where = SITES.filter(s => s.sp.some(x => x[0] === id)).map(s => s.n).join(', '); modal(`${u ? `<img class="big" src="${u}" alt="">` : `<img class="bigs" src="img/sp/${id}.webp" alt="">`}<h2>${esc(sp.n)}</h2><p class="c"><span style="color:${RARC[sp.r]}">${RARE[sp.r]}</span> · 몸길이 약 ${sp.m}m${e.st ? ' · ' + stars(e.st) : ''}</p><p>${esc(sp.d)}</p><p class="note">사는 곳: ${esc(where)}<br>처음 만난 다이빙 #${e.first} · ${e.cnt || 1}번 만남</p><button class="btn full" onclick="closeModal()">닫기</button>`); });
 }
 function openCourses() {
@@ -357,7 +358,7 @@ function homeDraw(c, dt) {
 // ── 루프·입력
 let last = 0;
 function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; cv.width = VW * DPR; cv.height = VH * DPR; cv.style.width = VW + 'px'; cv.style.height = VH + 'px'; }
-function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (MODE === 'dive' && V) { if (!V.q) diveUpdate(dt); if (V) V.ocean?Ocean.draw(ctx,V):diveDraw(ctx); } else homeDraw(ctx, dt); }
+function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (MODE === 'dive' && V) { if (!V.q&&!V.exitDialog) diveUpdate(dt); if (V) V.ocean?Ocean.draw(ctx,V):diveDraw(ctx); } else homeDraw(ctx, dt); }
 function boot() {
   cv = $('c'); ctx = cv.getContext('2d'); load(); resize(); addEventListener('resize', resize);
   setupExpedition();Ocean.bind();
@@ -374,8 +375,17 @@ function boot() {
   $('camBtn').addEventListener('pointerdown', e => { e.preventDefault(); audio(); shoot(); });
   $('okBtn').onclick = buddyOk;
   $('hookBtn').onclick = () => { if (V) { V.hooked = !V.hooked; if (V.hooked) msg('리프 훅을 걸었어요. 해류 속에서 편하게 구경해요'); } };
-  $('exitBtn').onclick = () => { if (V) endDive('ok'); };
-  $('abortBtn').onclick = () => { const b = $('abortBtn'); if (!b.dataset.k) { b.dataset.k = 1; b.textContent = '정말 끝낼까요?'; setTimeout(() => { delete b.dataset.k; b.textContent = '끝내기'; }, 2500); return; } delete b.dataset.k; b.textContent = '끝내기'; if (V) { if (V.y > 1) msg('수면까지 천천히 올라가야 끝낼 수 있어요. 출수 버튼은 수면에서 나와요', 3); else endDive('ok'); } };
+  $('exitBtn').onclick = () => {
+    const v=V;if(!v||v.done||v.q||v.exitDialog)return;
+    if(v.returning){v.returning=false;exitStatus(v);msg('자동 출수 취소 · 직접 조작하세요');return}
+    v.exitDialog=true;v.keys={};v.tgt=null;clearTimeout(v.tutorial10);
+    if(v.ocean){v.ocean.side=v.ocean.forward=0}
+    const surface=v.y<.25&&v.ceil<=0&&!(v.maxD>10&&!v.stopOk);
+    modal(`<h2>출수하기</h2><p>${surface?'이번 다이빙을 로그북에 저장할까요?':'게임에서 자동으로 상승하고 필요한 정지를 마치면 로그북에 저장합니다. 상승 중에는 취소할 수 있어요.'}</p><button class="btn full g" id="confirmExit">${surface?'출수하고 저장':'자동 출수 시작'}</button><button class="btn full" style="margin-top:10px" id="stayDown">계속 다이빙</button>`);
+    $('stayDown').onclick=()=>{v.exitDialog=false;closeModal()};
+    $('confirmExit').onclick=()=>{v.exitDialog=false;closeModal();if(surface){endDive('ok');return}
+      v.returning=true;v.hooked=false;exitStatus(v)};
+  };
   const km = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyQ: 'inf', KeyE: 'def', KeyF: 'dpv' };
   addEventListener('keydown', e => { if (MODE === 'dive' && V) { if (km[e.code]) { V.keys[km[e.code]] = true; e.preventDefault(); } if (e.code === 'Space') { shoot(); e.preventDefault(); } if (e.code === 'KeyO') buddyOk(); } else if (e.code === 'Escape') { closeSheet(); closeModal(); } });
   addEventListener('keyup', e => { if (V && km[e.code]) V.keys[km[e.code]] = false; });

@@ -181,12 +181,19 @@ select{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radius:12
 #abortBtn{max-width:76px}
 #viewNote{min-height:38px;line-height:1.45}
 @media(max-width:364px){#comp{transform:scale(.79);transform-origin:top left}#misP{max-width:44vw}}
+#exitBtn{pointer-events:auto;min-height:44px;padding:0 12px;background:#89ffcf;color:#043a35;border-radius:14px;font-size:14px;font-weight:800}
+#exitBtn.returning{background:#ffe590}
+#exitInfo{font-size:13px;color:#ffefb8;max-width:152px;background:#062339d9;border-radius:10px;text-align:center}
+#exitInfo:not(:empty){padding:6px}
+#marineCanvas{position:relative;width:100%;height:auto;touch-action:none;border-radius:15px}
+#species11{width:100%;background:#0d3548;color:#eaffe9;padding:12px;border-radius:12px;font-size:16px}#seaModels{margin-bottom:12px}
+@media(max-width:370px){#flip10,#exitBtn{padding:0 8px;font-size:12px}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="home">
-  <h1><small>BLUE LOGBOOK　/　V10.2</small>블루 로그북<em>열두 곳의 바다를 내 시선으로 탐험하세요.</em></h1>
+  <h1><small>BLUE LOGBOOK　/　V10.3</small>블루 로그북<em>열두 곳의 바다를 내 시선으로 탐험하세요.</em></h1>
   <div id="card"></div>
   <div id="courseTip"></div>
 
@@ -203,12 +210,12 @@ select{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radius:12
     <div class="r" style="font-size:11px;color:var(--sub)"><span>최대 <b id="cMax" style="color:#fff">0</b>m</span><span id="cO2">AIR</span><span id="cTemp"></span></div>
     <div class="n2b"><div id="cN2"></div></div>
   </div>
-  <div id="topR"><div class="switchrow"><button id="flip10">3D 보기</button><button id="abortBtn">끝내기</button></div><div id="misP"></div></div>
+  <div id="topR"><div class="switchrow"><button id="flip10">3D 보기</button><button id="exitBtn">출수하기</button></div><div id="exitInfo"></div><div id="misP"></div></div>
   <div id="dmsg"></div>
   <div id="stick10" aria-label="이동 조이스틱"><span id="knob10"></span></div>
   <button id="nav10" title="시선 초기화">전방</button>
   <div id="bcd"><div class="gauge"><div id="bcdNeedle"></div><div id="bcdTxt">중성</div></div><div class="bb"><button class="cbtn" id="defBtn"><b>−</b>배기</button><button class="cbtn" id="infBtn"><b>+</b>급기</button></div></div>
-  <div id="midB"><button id="okBtn" class="off">OK 신호</button><button id="hookBtn" class="off">리프 훅</button><button id="exitBtn" class="off">출수하기</button></div>
+  <div id="midB"><button id="okBtn" class="off">OK 신호</button><button id="hookBtn" class="off">리프 훅</button></div>
   <div id="rig9"><span id="partner9"></span><button id="signal9" hidden>친구 OK</button><button id="lens9">표준</button></div><button id="camBtn"><span>사진</span></button><button class="cbtn" id="dpvBtn"><b>»</b>스쿠터</button>
   <div id="pol"></div>
 </div>
@@ -216,12 +223,13 @@ select{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radius:12
 <div id="modal"><div id="mB"></div></div>
 <script src="data.js"></script>
 <script src="know.js"></script>
-<script src="game.js?v=10.2.1"></script>
-<script src="draw.js?v=10.2.1"></script>
-<script src="expedition.js?v=10.2.1"></script>
-<script src="wildlife.js?v=10.2.1"></script>
-<script src="ocean.js?v=10.2.1"></script>
-<script src="ui.js?v=10.2.1"></script>
+<script src="game.js?v=10.3"></script>
+<script src="draw.js?v=10.3"></script>
+<script src="expedition.js?v=10.3"></script>
+<script src="marine.js?v=10.3"></script>
+<script src="wildlife.js?v=10.3"></script>
+<script src="ocean.js?v=10.3"></script>
+<script src="ui.js?v=10.3"></script>
 </body>
 </html>
 

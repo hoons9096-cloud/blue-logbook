@@ -118,6 +118,14 @@ function warnOnce(k, t, gap = 12) { if (V.warn[k] > V.t) return; V.warn[k] = V.t
 function violate(k, t) { if (V.viol.some(v => v.k === k)) return; V.viol.push({ k, t }); msg(t, 3.5); beep(3); }
 
 // ── 갱신
+function exitStatus(v){
+  const b=$('exitBtn'),info=$('exitInfo');
+  b.classList.toggle('returning',!!v.returning);
+  const label=v.returning?'출수 취소':'출수하기';
+  if(b.textContent!==label)b.textContent=label;
+  const state=!v.returning?'':v.ceil>0?'감압 대기':v.maxD>10&&!v.stopOk&&Math.abs(v.y-5)<.5?'정지 '+Math.ceil(Math.max(0,180-v.stopT))+'초':'자동 출수 중';
+  if(info.textContent!==state)info.textContent=state;
+}
 function diveUpdate(dt) {
   const v = V; if (!v || v.done) return;
   const dtr = dt * TS, st = v.st; v.t += dtr; currents(v,dt);
@@ -144,6 +152,12 @@ function diveUpdate(dt) {
   if (v.an.dpv && Math.random() < dtr * 2) v.parts.push({ k: 'bub', x: v.x - v.dir * 1, y: v.y + rnd(-.2, .2), vx: -v.dir * .2, vy: -.05, life: 30, s: rnd(1, 2.5) });
   if (v.an.dpv) { const dx = il > .2 ? ix : v.dir; tvx = dx * 1.05 + cur * .5; tvy += (il > .2 ? iy : 0) * .12; }
   if(v.ocean){tvy=iy>0?iy*.21:iy*.12;if(v.an.dpv)tvx=ix*1.05+cur*.5;if(!iy)v.vy*=Math.exp(-dtr*2)}
+  if(v.returning){
+    const goal=v.ceil>0?v.ceil+.6:v.maxD>10&&!v.stopOk?5:0;
+    v.hooked=false;tvx=0;tvy=clamp((goal-v.y)*.48,-.13,.15);
+    v.vy=clamp(v.vy,-.13,.15);
+    exitStatus(v);
+  }
   if (v.y <= 0.02 && tvy < 0) tvy = 0;
   if (v.hooked) { tvx = 0; tvy = 0; }
   v.vx += (tvx - v.vx) * (1 - Math.exp(-dtr / 1.2)); v.vy += (tvy - v.vy) * (1 - Math.exp(-dtr / 2));
@@ -179,7 +193,7 @@ function diveUpdate(dt) {
   const needStop = v.maxD > 10;
   if (needStop && !v.stopOk && v.y >= 2.8 && v.y <= 6.5 && v.ceil <= 0 && v.t > 120) { v.stopT += dtr; if (v.stopT >= 180) { v.stopOk = true; msg('안전 정지 3분 완료! 천천히 수면으로 올라가요', 3); beep(0); } }
   // 수면·출수
-  if (v.y < .25 && v.t > 90) { v.surfT += dt; $('exitBtn').classList.remove('off'); } else { v.surfT = 0; $('exitBtn').classList.add('off'); }
+  if(v.returning&&v.y<.12&&v.ceil<=0&&(!needStop||v.stopOk)){v.y=0;endDive('ok');return}
   if (v.y < .25 && v.ceil > 0 && v.t > 90) violate('deco', '감압을 다 하지 않고 수면에 올라왔어요');
   // 리프 훅
   const canHook = st.hook && v.x > st.hook[0] && v.x < st.hook[1] && v.y > fl - 2.2;
@@ -199,7 +213,7 @@ function diveUpdate(dt) {
   v.cam.y += (clamp(ty, -vh * .35, (st.pr.reduce((a, p) => Math.max(a, p[1]), 0) + 6) * PXM - vh) - v.cam.y) * Math.min(1, dt * 3);
   v.flash -= dt;
   hudDive();
-  if(v.mode===1 && v.t>6*TS && v.y>1) knowTick(v, dt);
+  if(!v.returning && v.mode===1 && v.t>6*TS && v.y>1) knowTick(v, dt);
 }
 function bcdAdj(dt, s) { const v = V; if (!v) return; const P = 1 + v.y / 10; if (s > 0) { if (v.bar > 1) v.bcd = Math.min(16, v.bcd + dt * TS * .6 * P / P * 1); } else { v.bcd = Math.max(0, v.bcd - dt * TS * 1.1); if (v.bcd > 0 && Math.random() < dt * 20) v.parts.push({ k: 'bub', x: v.x - v.dir * .1, y: v.y - .6, vx: rnd(-.02, .02), vy: -.25, life: 60, s: rnd(1, 2.4) }); } }
 function exhale(x, y, n) { for (let i = 0; i < n; i++) V.parts.push({ k: 'bub', x: x + rnd(-.1, .1), y: y + rnd(-.1, .1), vx: rnd(-.02, .02), vy: rnd(-.35, -.2), life: 80, s: rnd(1.2, 3.2) }); }
@@ -345,7 +359,7 @@ function endDive(kind) {
 // ── 상황 문제: 다이빙 중 맞는 순간에 오픈워터 지식 문제를 냄
 const DANGER = ['scorpion', 'lion', 'moray', 'shark', 'whitetip', 'jelly', 'barracuda'];
 function knowTick(v, dt) {
-  if (v.q || v.done || v.qN >= 3) return; v.qCd -= dt; if (v.qCd > 0) return;
+  if (v.returning || v.q || v.done || v.qN >= 3) return; v.qCd -= dt; if (v.qCd > 0) return;
   const b = v.bud, st = v.st, W = k => !v.qw[k];
   let k = null;
   if (v.t < 6 * TS && v.y < 1.2) k = st.cur > .1 && W('cur') ? 'cur' : (Math.random() < .5 ? 'pre' : 'surf');
