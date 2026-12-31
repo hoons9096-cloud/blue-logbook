@@ -316,7 +316,7 @@ const Ocean=(()=>{
  }
  function flip(v){
   if(!v||v.done||v.q||v.snap||v.ocean?.capture)return;
-  reset();v.keys={};v.tgt=null;v.mixed10=true;
+  clearTimeout(v.tutorial10);reset();v.keys={};v.tgt=null;v.mixed10=true;
   S.view102=S.first10=!v.ocean;
   if(!S.first10){
    const p=1+v.y/10;
@@ -327,7 +327,18 @@ const Ocean=(()=>{
    v.cam.x=clamp(v.x*PXM-VW/DK*.5,0,max(0,v.st.L*PXM-VW/DK));
    v.cam.y=max(-VH/DK*.35,v.y*PXM-VH/DK*.45);
   }
-  init(v);persist();
+  init(v);
+  if(v.ocean){
+   // Keep a nearby subject in view when entering first person from the side.
+   const front=v.fish.filter(f=>(f.kind!=='pass'||f.on)&&(f.x-v.x)*v.dir>.4&&abs(f.y-v.y)<2.3&&abs(f.x-v.x)<4.5);
+   const distance=f=>hypot(f.x-v.x-v.dir*optic(v)[0],f.y-v.y);
+   const focus=front.sort((a,b)=>distance(a)-distance(b))[0];
+   if(focus){
+    const z=focus.z+.38*sin(focus.ph*.7),dx=focus.x-v.x;
+    v.ocean.yaw=Math.atan2(z,dx);v.ocean.pitch=clamp(Math.atan2(focus.y-max(.45,v.y),hypot(dx,z)),-1,1);
+   }
+  }
+  persist();
   msg(S.first10?'3D · 왼쪽 스틱 이동 / 화면 밀어 둘러보기':'2D · 화면을 눌러 이동 / 배기·급기로 부력 조절',2);
  }
  function steer(v,dt){

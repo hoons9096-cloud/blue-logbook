@@ -18,12 +18,20 @@ const Wildlife=(()=>{
   }
   const ray=['manta','eagleray'].includes(id),turtle=id==='greenturtle',jelly=id==='jelly';
   const mode=ray?1:turtle?2:jelly?3:id==='octo'?4:SPC[id].kind==='bottom'?5:0;
+  // Smooth the distance ridge but keep the outline pinned to the skin.
+  for(let pass=0;pass<3;pass++){
+   const old=field.slice();
+   for(let i=n;i<field.length-n;i++)if(old[i])field[i]=(4*old[i]+old[i+1]+old[i-1]+old[i+n]+old[i-n])/8;
+  }
   const maxR=Math.max(1,...field),ratio=h/n;
   const thickness=ray?.075:turtle?.15:jelly?.26:Math.min(.165,maxR/n*.84);
   const radius=(x,y)=>{
    if(x<0||y<0||x>=n||y>=h)return 0;
    const d=field[x+y*n]/maxR;
-   return thickness*Math.sqrt(d*(2-d));
+   const trunk=mode===0?clamp((x/n-.17)*3.7,0,1):1;
+   const profile=mode===0?(.055+.945*trunk*trunk*(3-2*trunk)):1;
+   const fin=mode===2&&y/h>.46?clamp((.65-y/h)*5,.12,1):1;
+   return thickness*profile*fin*Math.pow(d*(2-d),.64);
   };
   const texture=g.createTexture();g.bindTexture(g.TEXTURE_2D,texture);
   for(const p of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,p,g.CLAMP_TO_EDGE);
@@ -72,7 +80,7 @@ const Wildlife=(()=>{
     float phase=swim.x,kind=swim.y,turn=swim.z,dip=swim.w;
     float tail=1.-smoothstep(.0,.73,uv.x);
     if(kind<.5){
-     p.z+=.145*tail*tail*sin(phase+uv.x*5.)+.015*sin(phase+2.);
+     p.z+=.105*tail*tail*sin(phase+uv.x*5.)+.015*sin(phase+2.);
      p.x+=.028*tail*abs(sin(phase));
      p.y+=.008*sin(phase*.45+uv.x);
     }else if(kind<1.5){
@@ -118,7 +126,7 @@ const Wildlife=(()=>{
     vec3 eye=-normalize(vec3(f*axis.x-view.x*axis.y,view.y*axis.z+view.z*axis.w,f*axis.y+view.x*axis.x));
     float rim=pow(1.-clamp(abs(dot(n,eye)),0.,1.),3.);
     float sheen=pow(max(0.,dot(n,normalize(light+eye))),18.);
-    vec3 color=t.rgb*(.84+.44*max(0.,dot(n,light)))+vec3(.58,.92,1.)*(.13*rim+.16*sheen);
+    vec3 color=t.rgb*(.84+.44*max(0.,dot(n,light)))+vec3(.58,.92,1.)*(.075*rim+.105*sheen);
     float d=length(view);
     color.r*=exp(-d*.042);
     color*=lighting.x;
@@ -158,7 +166,7 @@ const Wildlife=(()=>{
     const speed=Math.hypot(obj.vx||0,obj.vy||0);
     const freq=[SPC[id].m>1?2.2:5.4,1.55,2.15,2.45,1.4,1.6][m.mode];
     obj.wave10=(obj.wave10??seed)+dt*freq*(obj.rest?.18:1+speed*1.4);
-    const goal=obj.a!=null?Math.atan2(Math.cos(obj.a)*.62,-Math.sin(obj.a)*1.6):
+    const goal=obj.a!=null?Math.atan2(Math.cos(obj.a)*.83,-Math.sin(obj.a)*1.6):
       m.mode>=3?1.3+Math.sin(seed)*.6:Math.atan2(.11*Math.cos(obj.ph*.7),obj.vx||obj.dir*.15);
     let yaw=obj.yaw10??goal;
     yaw+=Math.atan2(Math.sin(goal-yaw),Math.cos(goal-yaw))*(1-Math.exp(-dt*4.6));

@@ -58,7 +58,7 @@ function startDive(site, opt) {
   MODE = 'dive'; showDiveUI(true);
   msg(`${site.n} · 수온 ${site.temp}°C · 시야 ${V.st.vis.toFixed(1)}m`, 3);
   if(V.ocean)msg('왼쪽 스틱 이동 · 화면을 밀어 둘러보기 · ↓ 하강',4);
-  else if (!S.logs.length) setTimeout(() => V && msg('왼쪽 아래 배기(−)를 눌러 BCD 공기를 빼면 천천히 가라앉아요', 5), 3200);
+  else if (!S.logs.length) V.tutorial10=setTimeout(() => V && !V.ocean && !V.mixed10 && msg('왼쪽 아래 배기(−)를 눌러 BCD 공기를 빼면 천천히 가라앉아요', 5), 3200);
 }
 function makeMissions(st) {
   const pool = [], sp = st.sp.map(x => x[0]).filter(id => !['whaleshark', 'mola'].includes(id) || Math.random() < .3);
